@@ -1,0 +1,379 @@
+---
+import type { ContentEntry, InferCollectionData } from "emdash";
+import { Image } from "emdash/ui";
+import Byline from "./Byline.astro";
+import { formatReadingTime, getReadingTime } from "../utils/reading-time";
+
+interface Props {
+	post: ContentEntry<InferCollectionData<"posts">>;
+	tags?: Array<{ slug: string; label: string }>;
+	/** card: grid tile. feature: large split card. row: archive list item. */
+	variant?: "card" | "feature" | "row";
+	headingLevel?: 2 | 3;
+	/** Load the image eagerly; use for the largest image above the fold. */
+	priority?: boolean;
+}
+
+const {
+	post,
+	tags = [],
+	variant = "card",
+	headingLevel = 2,
+	priority = false,
+} = Astro.props;
+
+const Heading = `h${headingLevel}` as const;
+const href = `/posts/${post.id}`;
+const titleId = `post-${variant}-${post.id}`;
+const title = post.data.title || "Untitled";
+const assignee = post.data.assignee || "Untitled";
+const assigneeClass =
+	{くうみん: "is-kumin" , nami: "is-nami", }[assignee] ?? null;
+const assigneeName =
+	{くうみん: "kuu" , nami: "nami", }[assignee] ?? null;
+const publishedAt = post.data.publishedAt ?? null;
+const formatMonthDay = (date: Date) =>
+	`${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")}`;
+const readingTime = formatReadingTime(getReadingTime(post.data.content));
+const bylines = post.data.bylines ?? [];
+const visibleTags = tags.slice(0, variant === "card" ? 2 : 3);
+
+const sizes = {
+	card: "(min-width: 1080px) 360px, (min-width: 700px) 45vw, 100vw",
+	feature: "(min-width: 900px) 640px, 100vw",
+	row: "(min-width: 720px) 240px, 120px",
+}[variant];
+---
+
+<article class:list={["post", `post--${variant}`, assigneeClass]}>
+	<div class="post__body">
+		<a href={href} class="post__link" aria-labelledby={titleId}>
+		<div class:list={[headingLevel === 2 && "post__link-inner"]}>
+			<div
+				class="">
+					{headingLevel === 2 &&
+						<p class="today-post-ttl">today’s post</p>
+						}
+					<span class="post__meta">
+						{
+							publishedAt && (
+								<time datetime={publishedAt.toISOString()}>
+									{formatMonthDay(publishedAt)}
+								</time>
+							)
+						}
+					</span>
+					{headingLevel === 2 &&
+					<p class=`post-category-${assigneeName}` >
+						{assigneeName}
+					</p>
+					}
+			</div>
+				<Heading class="post__title" id={titleId} {...post.edit.title}>
+					{title}
+				</Heading>
+				<div class="">
+					{
+						variant === "feature" && (
+							<span class="post__cta arrow-link" aria-hidden="true">
+								今日の記事へ
+								<svg
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="1.75"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+								>
+									<path d="M5 12h14" />
+									<path d="m12 5 7 7-7 7" />
+								</svg>
+							</span>
+						)
+					}
+				</div>
+		</div>
+		</a>
+		<!-- {
+			(bylines.length > 0 || visibleTags.length > 0) && (
+				<div class="post__footer">
+					<Byline
+						bylines={bylines}
+						max={variant === "card" ? 1 : 2}
+						size={variant === "feature" ? "sm" : "xs"}
+					/>
+					{visibleTags.length > 0 && (
+						<ul class="chips post__tags" aria-label="Tags">
+							{visibleTags.map((tag) => (
+								<li>
+									<a href={`/tag/${tag.slug}`} class="chip">
+										{tag.label}
+									</a>
+								</li>
+							))}
+						</ul>
+					)}
+				</div>
+			)
+		} -->
+	</div>
+</article>
+
+<style>
+	.post {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		transition:
+			box-shadow var(--transition-base),
+			outline-color var(--transition-fast);
+	}
+
+	.post:has(.post__link:focus-visible) {
+		outline: 2px solid var(--color-brand);
+		outline-offset: 2px;
+	}
+
+	@supports selector(:has(*)) {
+		.post__link:focus-visible {
+			outline: none;
+		}
+	}
+
+	/* Media */
+	.post__media {
+		position: relative;
+		display: block;
+		overflow: hidden;
+		aspect-ratio: 16 / 10;
+		border-radius: var(--radius-lg);
+		background: var(--color-fill);
+	}
+
+	.post__media::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		outline: 1px solid var(--color-media-outline);
+		outline-offset: -1px;
+		pointer-events: none;
+	}
+
+	.post__image {
+		height: 100%;
+	}
+
+	.post__image :global(img) {
+		width: 100%;
+		max-width: none;
+		height: 100%;
+		max-height: none;
+		object-fit: cover;
+		transition: scale 500ms var(--ease-out);
+	}
+
+
+	.post__placeholder {
+		position: absolute;
+		inset: 0;
+		background-image: radial-gradient(
+			circle,
+			var(--color-border-strong) 1px,
+			transparent 1.5px
+		);
+		background-size: 14px 14px;
+		mask-image: radial-gradient(ellipse at center, #000 20%, transparent 75%);
+	}
+
+	/* Text */
+	.post__body {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-width: 0;
+	}
+
+
+	.post__meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		font-size: 28px;
+		color: #fff;
+	}
+
+	/* Trailing separators, so a wrapped line never starts with a dot */
+	.post__meta > :not(:last-child)::after {
+		content: "·";
+		content: "·" / "";
+		margin-inline-start: var(--spacing-2);
+	}
+
+
+
+	.post__footer {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--spacing-3);
+		margin-top: auto;
+	}
+
+	.post__footer > * {
+		min-width: 0;
+		max-width: 100%;
+	}
+
+	.post__tags {
+		gap: var(--spacing-1);
+	}
+
+	/* Card: grid tile with inset media */
+	.post--card {
+		padding: var(--card-padding);
+		aspect-ratio: 1/1;
+	}
+
+	.post--card:has(.post__link:focus-visible) {
+		outline-offset: 3px;
+	}
+
+	.post--card .post__link {
+		padding: var(--spacing-4) var(--spacing-3) var(--spacing-4);
+	}
+
+	/* Stacked, so footers line up across a row whatever their content */
+	.post--card .post__footer {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--spacing-3);
+		padding: 0 var(--spacing-3) var(--spacing-3);
+	}
+
+	.post--feature:has(.post__link:focus-visible) {
+		outline-offset: 3px;
+	}
+
+	.post--feature .post__media {
+		aspect-ratio: 4 / 3;
+	}
+
+	.post--feature .post__body {
+		justify-content: center;
+		gap: var(--spacing-8);
+		padding: clamp(1.5rem, 1rem + 2vw, 3rem);
+	}
+	.post--feature .post__title {
+		font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem);
+		line-height: var(--leading-tight);
+		font-weight: var(--font-weight-display);
+		letter-spacing: var(--tracking-tight);
+	}
+
+	.post--feature .post__excerpt {
+		-webkit-line-clamp: 3;
+		font-size: var(--font-size-lg);
+	}
+
+	.post--feature .post__cta {
+		margin-top: var(--spacing-2);
+		color: var(--color-text);
+	}
+
+	.post--feature:has(.post__link:hover) .post__cta :global(svg) {
+		translate: 2px 0;
+	}
+
+	.post--feature:has(.post__link:hover) .post__cta :global(svg:dir(rtl)) {
+		translate: -2px 0;
+	}
+
+	.post--feature .post__footer {
+		margin-top: 0;
+		padding-top: var(--spacing-6);
+		border-top: 1px solid var(--color-border-subtle);
+	}
+
+	/* Row: archive list item with an end-side thumbnail */
+	.post--row {
+		--avatar-ring: var(--color-bg);
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) clamp(7.5rem, 24%, 15rem);
+		align-items: start;
+		gap: var(--spacing-8);
+		padding-block: var(--spacing-8);
+		border-radius: var(--radius-lg);
+	}
+
+	.post--row .post__media {
+		grid-column: 2;
+		grid-row: 1;
+	}
+
+	.post--row .post__body {
+		grid-column: 1;
+		grid-row: 1;
+		gap: var(--spacing-4);
+		max-width: 44rem;
+	}
+
+	.post--row .post__title {
+		font-size: var(--font-size-xl);
+	}
+
+	.post--row .post__excerpt {
+		font-size: var(--font-size-base);
+	}
+
+	.post--row:has(.post__link:hover) .post__title {
+		text-decoration-color: currentColor;
+	}
+
+	.post--row .post__footer {
+		justify-content: flex-start;
+		column-gap: var(--spacing-4);
+	}
+
+	@media (max-width: 900px) {
+		.post--feature {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.post--feature .post__media {
+			aspect-ratio: 16 / 9;
+		}
+
+		.post--feature .post__body {
+			padding: var(--spacing-6) var(--spacing-4) var(--spacing-4);
+		}
+	}
+
+	@media (max-width: 560px) {
+		.post--row {
+			grid-template-columns: minmax(0, 1fr) 6rem;
+			gap: var(--spacing-4);
+			padding-block: var(--spacing-6);
+		}
+
+		.post--row .post__media {
+			aspect-ratio: 1;
+		}
+
+		.post--row .post__title {
+			font-size: var(--font-size-lg);
+		}
+
+		.post--row .post__excerpt {
+			font-size: var(--font-size-sm);
+		}
+	}
+
+	@media (max-width: 400px) {
+		.post--row {
+			grid-template-columns: minmax(0, 1fr) 4.5rem;
+			gap: var(--spacing-3);
+		}
+	}
+</style>

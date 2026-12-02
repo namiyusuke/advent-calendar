@@ -1,0 +1,396 @@
+---
+/**
+ * Loading 第二案：プレゼント箱
+ * ①3D の箱がポンと出る → ②カタカタ揺れる → ③フタが奥の辺を軸にパカッと開く（中から粒が弾ける）
+ * → ④箱が消えて「Present for you」が 1 文字ずつ出る → loading がフェードアウト
+ * CSS のみ（JS なし）。
+ */
+const words = ["Present", "for", "you"];
+// 文字ごとの通し番号（時間差用）。単語間のスペースも 1 つ分として数える
+let n = 0;
+const lines = words.map((w) => {
+	const chars = [...w].map((c) => ({ c, i: n++ }));
+	n++; // スペース分
+	return chars;
+});
+// 弾ける粒：角度（deg）と色
+const particles = [-80, -55, -30, -5, 20, 45, -105, -130, -155, 70].map(
+	(deg, i) => ({ deg, color: ["#B63839", "#1C483C", "#E8B04A"][i % 3] }),
+);
+---
+
+<div class="loading-present" aria-hidden="true">
+	<div class="present">
+		<div class="present__scene">
+			<div class="present__cube">
+				<!-- 箱本体（上面なし） -->
+				<span class="face body-front"></span>
+				<span class="face body-back"></span>
+				<span class="face body-right"></span>
+				<span class="face body-left"></span>
+				<span class="face body-bottom"></span>
+				<!-- フタ（奥の辺を蝶番にして開く） -->
+				<div class="present__lid">
+					<span class="face lid-top"></span>
+					<span class="face lid-under"></span>
+					<span class="face lid-front"></span>
+					<span class="face lid-back"></span>
+					<span class="face lid-right"></span>
+					<span class="face lid-left"></span>
+					<!-- 蝶結び：正面向き＋横向きの 2 組で立体に見せる -->
+					<span class="bow"></span>
+					<span class="bow bow--side"></span>
+				</div>
+			</div>
+		</div>
+		<!-- <div class="present__burst">
+			{particles.map((p) => <span style={`--deg:${p.deg}deg; --pc:${p.color}`}></span>)}
+		</div> -->
+	</div>
+
+	<p class="present-ttl">
+		<!-- 行ごとに枠で囲い、出る前の文字を各行の下に隠す（SP は 2 行） -->
+		<span class="present-ttl__line">{lines[0].map(({ c, i }) => <span class="present-ttl__ch" style={`--i:${i}`}>{c}</span>)}</span>
+		<span class="present-ttl__line">{lines[1].map(({ c, i }) => <span class="present-ttl__ch" style={`--i:${i}`}>{c}</span>)}<span class="present-ttl__space" />{lines[2].map(({ c, i }) => <span class="present-ttl__ch" style={`--i:${i}`}>{c}</span>)}</span>
+	</p>
+</div>
+
+<style>
+	.loading-present {
+		--red: #B63839;
+		--green: #1C483C;
+		--ribbon: #E8B04A;
+		--ttl-start: 2.6s; /* 箱が消えてから文字を出し始める */
+		/* 減衰振動（バネ）のイージング */
+		--spring: linear(0, 0.18, 0.415, 0.663, 0.892, 1.079, 1.211, 1.286, 1.309, 1.29, 1.24, 1.174, 1.103, 1.037, 0.982, 0.942, 0.919, 0.911, 0.916, 0.93, 0.948, 0.969, 0.988, 1.004, 1.016, 1.023, 1.025, 1.024, 1.021, 1.015, 1.01, 1.004, 0.999, 0.996, 0.994, 0.993, 0.993, 0.994, 0.995, 0.997, 1);
+
+		position: fixed;
+		inset: 0;
+		z-index: 1000;
+		display: grid;
+		place-items: center;
+		background: #fff;
+		pointer-events: none;
+		animation: lp-out 0.6s ease 4.5s forwards;
+	}
+
+	/* 箱と文字を画面中央に重ねる */
+	.loading-present > * {
+		grid-area: 1 / 1;
+	}
+
+	/* ---------- 箱（CSS 3D） ---------- */
+	/* 寸法：本体 120×100×120、フタ 132×26×132 */
+	.present {
+		--w: 120px; /* 本体の幅・奥行き */
+		--h: 100px; /* 本体の高さ */
+		--lw: 132px; /* フタの幅・奥行き */
+		--lh: 26px; /* フタの高さ */
+		position: relative;
+		width: 240px;
+		height: 240px;
+		transform-origin: 50% 75%;
+		scale: 0;
+		animation:
+			lp-box-in 0.6s var(--spring) 0.1s forwards,
+			lp-box-shake 0.6s ease-in-out 0.8s,
+			lp-box-out 0.4s ease-in 2.3s forwards;
+	}
+
+	.present__scene {
+		position: absolute;
+		inset: 0;
+		perspective: 800px;
+	}
+
+	/* 立方体の原点（画面中央・やや下）。少し上から斜めに見下ろす角度 */
+	.present__cube {
+		position: absolute;
+		left: 50%;
+		top: 58%;
+		transform-style: preserve-3d;
+		transform: rotateX(-24deg) rotateY(-35deg);
+		animation: lp-cube-turn 2.6s ease-in-out 0.1s forwards;
+	}
+
+	/* 面の共通設定：原点を中心に置いてから transform で各位置へ */
+	.face {
+		position: absolute;
+		left: calc(var(--fw) / -2);
+		top: calc(var(--fh) / -2);
+		width: var(--fw);
+		height: var(--fh);
+		/* 中央にリボンの縦ライン */
+		background:
+			linear-gradient(var(--rb, var(--ribbon)), var(--rb, var(--ribbon))) center / 18px 100% no-repeat,
+			var(--fc);
+	}
+
+	/* 本体：正面が一番明るく、側面は暗めにして立体感を出す */
+	.body-front,
+	.body-back,
+	.body-right,
+	.body-left {
+		--fw: var(--w);
+		--fh: var(--h);
+	}
+	.body-front {
+		--fc: var(--red);
+		transform: translateZ(calc(var(--w) / 2));
+	}
+	.body-back {
+		--fc: #7a2324;
+		transform: rotateY(180deg) translateZ(calc(var(--w) / 2));
+	}
+	.body-right {
+		--fc: #932c2d;
+		--rb: #c99436;
+		transform: rotateY(90deg) translateZ(calc(var(--w) / 2));
+	}
+	.body-left {
+		--fc: #932c2d;
+		--rb: #c99436;
+		transform: rotateY(-90deg) translateZ(calc(var(--w) / 2));
+	}
+	.body-bottom {
+		--fw: var(--w);
+		--fh: var(--w);
+		--fc: #5e1a1b; /* 開いたとき見える箱の底（内側） */
+		--rb: transparent;
+		transform: translateY(calc(var(--h) / 2)) rotateX(90deg);
+	}
+
+	/* フタ：本体上面（y = -h/2）に乗せ、奥の辺（z = -lw/2）を軸に開く */
+	.present__lid {
+		position: absolute;
+		transform-style: preserve-3d;
+		transform: translateY(calc(var(--h) / -2)) translateZ(calc(var(--lw) / -2)) rotateX(0deg) translateZ(calc(var(--lw) / 2));
+		animation: lp-lid-open 0.9s var(--spring) 1.4s forwards;
+	}
+	.lid-top,
+	.lid-under {
+		--fw: var(--lw);
+		--fh: var(--lw);
+	}
+	.lid-top {
+		--fc: #c94a4b;
+		/* 上面は十字のリボン */
+		background:
+			linear-gradient(var(--ribbon), var(--ribbon)) center / 18px 100% no-repeat,
+			linear-gradient(var(--ribbon), var(--ribbon)) center / 100% 18px no-repeat,
+			var(--fc);
+		transform: translateY(calc(var(--lh) * -1)) rotateX(90deg);
+	}
+	.lid-under {
+		--fc: #6e1f20;
+		--rb: transparent;
+		transform: rotateX(90deg);
+	}
+	.lid-front,
+	.lid-back,
+	.lid-right,
+	.lid-left {
+		--fw: var(--lw);
+		--fh: var(--lh);
+	}
+	.lid-front {
+		--fc: #a83334;
+		transform: translateY(calc(var(--lh) / -2)) translateZ(calc(var(--lw) / 2));
+	}
+	.lid-back {
+		--fc: #7a2324;
+		transform: translateY(calc(var(--lh) / -2)) rotateY(180deg) translateZ(calc(var(--lw) / 2));
+	}
+	.lid-right {
+		--fc: #8a292a;
+		--rb: #c99436;
+		transform: translateY(calc(var(--lh) / -2)) rotateY(90deg) translateZ(calc(var(--lw) / 2));
+	}
+	.lid-left {
+		--fc: #8a292a;
+		--rb: #c99436;
+		transform: translateY(calc(var(--lh) / -2)) rotateY(-90deg) translateZ(calc(var(--lw) / 2));
+	}
+
+	/* 蝶結び：フタの上に立てたループ 2 つ */
+	.bow {
+		position: absolute;
+		left: -32px;
+		top: calc(var(--lh) * -1 - 24px);
+		width: 64px;
+		height: 26px;
+		transform-style: preserve-3d;
+	}
+	.bow--side {
+		transform: rotateY(90deg);
+	}
+	.bow::before,
+	.bow::after {
+		content: "";
+		position: absolute;
+		bottom: 0;
+		width: 30px;
+		height: 22px;
+		border: 7px solid var(--ribbon);
+		border-radius: 50%;
+		box-sizing: border-box;
+	}
+	.bow::before {
+		left: 0;
+		rotate: -20deg;
+	}
+	.bow::after {
+		right: 0;
+		rotate: 20deg;
+	}
+
+	/* 弾ける粒（フタのあたりから） */
+	.present__burst {
+		position: absolute;
+		left: 50%;
+		top: 34%;
+	}
+	.present__burst span {
+		position: absolute;
+		width: 10px;
+		height: 10px;
+		margin: -5px;
+		border-radius: 50%;
+		background: var(--pc);
+		rotate: var(--deg);
+		scale: 0;
+		animation: lp-burst 0.8s cubic-bezier(0.2, 0.8, 0.4, 1) 1.55s forwards;
+	}
+
+	/* ① ポンと出る */
+	@keyframes lp-box-in {
+		to {
+			scale: 1;
+		}
+	}
+
+	/* 出ている間、ゆっくり回して立体感を見せる */
+	@keyframes lp-cube-turn {
+		to {
+			transform: rotateX(-30deg) rotateY(-10deg);
+		}
+	}
+
+	/* ② カタカタ揺れる */
+	@keyframes lp-box-shake {
+		0%, 100% { rotate: 0deg; }
+		15% { rotate: -7deg; }
+		30% { rotate: 6deg; }
+		45% { rotate: -5deg; }
+		60% { rotate: 4deg; }
+		75% { rotate: -2deg; }
+	}
+
+	/* ③ フタが奥の辺を軸にパカッと開く（バネで少し揺れて止まる） */
+	@keyframes lp-lid-open {
+		to {
+			transform: translateY(calc(var(--h) / -2)) translateZ(calc(var(--lw) / -2)) rotateX(115deg) translateZ(calc(var(--lw) / 2));
+		}
+	}
+
+	/* 粒：中心から角度方向へ飛び出して消える */
+	@keyframes lp-burst {
+		0% {
+			scale: 0;
+			transform: translateY(0);
+			opacity: 1;
+		}
+		30% {
+			scale: 1;
+		}
+		100% {
+			scale: 0.6;
+			transform: translateY(-120px);
+			opacity: 0;
+		}
+	}
+
+	/* ④ 箱が消える */
+	@keyframes lp-box-out {
+		to {
+			scale: 0.6;
+			opacity: 0;
+		}
+	}
+
+	/* ---------- 文字 ---------- */
+	.present-ttl {
+		margin: 0;
+		font-family: "Dela Gothic One", sans-serif;
+		font-size: 14vw; /* SP は 2 行 */
+		line-height: 1;
+		color: #323232;
+		text-align: center;
+		white-space: nowrap;
+	}
+
+	/* 行の枠：縦だけクリップして、出る前の文字を下に隠す */
+	.present-ttl__line {
+		display: block; /* SP は 2 行 */
+		overflow-x: visible;
+		overflow-y: clip;
+		padding-block: 0.2em; /* バウンスで拡大しても上下が切れないように */
+	}
+	.present-ttl__line + .present-ttl__line {
+		margin-top: -0.4em; /* padding 分の行間を詰める */
+	}
+
+	@media (width >= 768px) {
+		.present-ttl {
+			font-size: min(8vw, 120px); /* PC は 1 行 */
+		}
+		.present-ttl__line {
+			display: inline-block;
+		}
+		.present-ttl__line + .present-ttl__line {
+			margin-top: 0;
+			margin-left: 0.3em; /* 単語間のスペース */
+		}
+	}
+
+	.present-ttl__ch {
+		display: inline-block;
+		transform-origin: 50% 100%;
+		translate: 0 120%;
+		scale: 0.6;
+		animation:
+			lp-ch-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+			lp-ch-scale 1s var(--spring) forwards;
+		animation-delay: calc(var(--ttl-start) + var(--i) * 0.06s);
+	}
+
+	.present-ttl__space {
+		display: inline-block;
+		width: 0.3em;
+	}
+
+	@keyframes lp-ch-rise {
+		to {
+			translate: 0 0;
+		}
+	}
+
+	@keyframes lp-ch-scale {
+		to {
+			scale: 1;
+		}
+	}
+
+	@keyframes lp-out {
+		to {
+			opacity: 0;
+			visibility: hidden;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.loading-present {
+			display: none;
+		}
+	}
+</style>

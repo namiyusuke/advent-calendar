@@ -1,0 +1,998 @@
+/*
+  tokens.css -- the design tokens for this template. These are the
+  defaults; to customize the site, override any variable in
+  src/styles/theme.css rather than editing this file. Declarations in
+  theme.css are unlayered, so they always beat these @layer base
+  defaults -- no specificity tricks needed.
+
+  Colors use light-dark(): the first value applies in light mode, the
+  second in dark mode. Overriding a color with a plain value changes
+  both modes at once; use light-dark(<light>, <dark>) in an override to
+  keep them distinct.
+
+  --font-body is defined by the font pipeline in astro.config.mjs, not
+  here. To swap the loaded webfont, edit the fonts entry there. To use a
+  system font, or a different face for headings only, override
+  --font-body / --font-heading in theme.css.
+*/
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+
+    /* Colors */
+    --color-nami: #1c483c;
+    --color-ku: #b63839;
+    --color-bg: light-dark(#ffffff, #0a0a0a); /* page canvas */
+    --color-surface: light-dark(#ffffff, #141414); /* cards, inputs, menus */
+    --color-fill: light-dark(#f2f2f2, #1f1f1f); /* chips, code, hover fills */
+    --color-fill-strong: light-dark(#e8e8e8, #2a2a2a); /* hovered chips */
+    --color-bg-subtle: var(--color-fill); /* alternate rows, e.g. table stripes */
+    --color-text: #000;
+    --color-text-secondary: light-dark(#525252, #a3a3a3);
+    --color-muted: light-dark(#6b6b6b, #8f8f8f); /* meta text, labels */
+    --color-border: light-dark(#e5e5e5, #262626); /* frame rails, dividers */
+    --color-border-subtle: light-dark(#efefef, #1c1c1c); /* dividers inside cards */
+    --color-border-strong: light-dark(#d4d4d4, #3a3a3a); /* rail crosshairs, input hover */
+    --color-ring: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.09)); /* card hairline */
+    --color-media-outline: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1));
+    --color-shadow: light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.4));
+    --color-shadow-strong: light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.6));
+    --color-brand: light-dark(#171717, #fafafa); /* buttons, links, focus */
+    --color-brand-hover: light-dark(#404040, #d4d4d4);
+    --color-on-brand: light-dark(#ffffff, #0a0a0a);
+    --color-brand-ring: color-mix(in srgb, var(--color-brand) 15%, transparent);
+
+    /* EmDash search theming */
+    --emdash-search-bg: var(--color-surface);
+    --emdash-search-text: var(--color-text);
+    --emdash-search-muted: var(--color-muted);
+    --emdash-search-border: var(--color-border);
+    --emdash-search-hover: var(--color-fill);
+    --emdash-search-highlight: var(--color-text);
+
+    /* Typography */
+    --font-heading: var(--font-body);
+    --font-weight-heading: 600; /* h2-h6, card and list titles */
+    --font-weight-display: 600; /* h1 and large page titles */
+
+    /* Type scale */
+    --font-size-label: 0.75rem; /* mono uppercase labels */
+    --font-size-xs: 0.8125rem;
+    --font-size-sm: 0.875rem;
+    --font-size-base: 1rem;
+    --font-size-lg: 1.125rem;
+    --font-size-xl: 1.25rem;
+    --font-size-2xl: 1.5rem;
+    --font-size-3xl: 2rem;
+    --font-size-4xl: 2.5rem;
+    --font-size-5xl: 3.5rem;
+    --font-size-display: clamp(2.25rem, 1.6rem + 2.6vw, 3.5rem); /* page titles */
+    --ff-dela: "Dela Gothic One", sans-serif;
+    --ff-neokuro: "neokuro-vf", sans-serif;
+    /* Line heights */
+    --leading-tight: 1.1;
+    --leading-snug: 1.3;
+    --leading-normal: 1.5;
+    --leading-relaxed: 1.7;
+
+    /* Letter spacing */
+    --tracking-tight: -0.035em; /* h1 and large titles */
+    --tracking-snug: -0.02em; /* h2-h6, site/card titles */
+    --tracking-wide: 0.06em;
+    --tracking-wider: 0.08em; /* mono uppercase labels */
+
+    /* Spacing */
+    --spacing-1: 0.25rem;
+    --spacing-2: 0.5rem;
+    --spacing-3: 0.75rem;
+    --spacing-4: 1rem;
+    --spacing-5: 1.25rem;
+    --spacing-6: 1.5rem;
+    --spacing-8: 2rem;
+    --spacing-10: 2.5rem;
+    --spacing-12: 3rem;
+    --spacing-16: 4rem;
+    --spacing-20: 5rem;
+    --spacing-24: 6rem;
+
+    /* Legacy spacing aliases */
+    --spacing-xs: var(--spacing-1);
+    --spacing-sm: var(--spacing-2);
+    --spacing-md: var(--spacing-4);
+    --spacing-lg: var(--spacing-6);
+    --spacing-xl: var(--spacing-8);
+    --spacing-2xl: var(--spacing-12);
+    --spacing-3xl: var(--spacing-16);
+
+    /* Layout */
+    --content-width: 680px; /* article/page body column */
+    --wide-width: 1200px; /* frame width, rails included */
+    --max-width: var(--content-width);
+    --frame-margin: clamp(0.75rem, 3vw, 2rem); /* viewport edge to rail */
+    --frame-padding: clamp(1rem, 3vw, 2rem); /* rail to content */
+    --frame-width: min(100% - 2 * var(--frame-margin), var(--wide-width));
+    --gutter-width: 200px; /* right rail (TOC, widgets) on article pages */
+    --meta-col-width: 180px; /* left meta rail on article pages */
+    --nav-height: 64px; /* sticky header height */
+    --search-input-width: 200px; /* header search box width */
+
+    /* Radius: card = inset media + card padding, so corners stay concentric */
+    --radius-sm: 6px; /* small controls */
+    --radius: 8px; /* inputs, code */
+    --radius-lg: 12px; /* media inside cards */
+    --radius-xl: 18px; /* cards, panels */
+    --radius-full: 999px; /* pills: buttons, chips */
+    --card-padding: 6px; /* inset between card edge and its media */
+
+    /* Motion */
+    --ease-out: cubic-bezier(0.2, 0, 0, 1);
+    --transition-fast: 150ms var(--ease-out);
+    --transition-base: 250ms var(--ease-out);
+
+    /* Avatars */
+    --avatar-size-xs: 20px; /* card and row bylines */
+    --avatar-size-sm: 24px; /* featured post bylines */
+    --avatar-size-md: 32px; /* post header bylines */
+    --avatar-size-lg: 40px; /* post meta rail */
+
+    /* Misc */
+    --tag-padding-y: 2px; /* vertical padding on tag chips */
+
+    /* Shadows */
+    --shadow-sm: 0 1px 2px var(--color-shadow);
+    --shadow-card: 0 0 0 1px var(--color-ring), 0 1px 2px var(--color-shadow), 0 4px 12px -4px var(--color-shadow);
+    --shadow-card-hover:
+      0 0 0 1px var(--color-ring), 0 2px 4px var(--color-shadow), 0 16px 32px -12px var(--color-shadow-strong);
+    --shadow-lg: 0 0 0 1px var(--color-ring), 0 16px 40px -12px var(--color-shadow-strong);
+  }
+
+  /*
+	 * Light-mode values for browsers without light-dark() (Safari < 17.5,
+	 * Chrome < 123). Must mirror the light values above.
+	 */
+  @supports not (color: light-dark(#000, #fff)) {
+    :root {
+      color-scheme: light;
+      --color-bg: #ffffff;
+      --color-surface: #000;
+      --color-fill: #f2f2f2;
+      --color-fill-strong: #e8e8e8;
+      --color-text: #171717;
+      --color-text-secondary: #525252;
+      --color-muted: #6b6b6b;
+      --color-border: #e5e5e5;
+      --color-border-subtle: #efefef;
+      --color-border-strong: #d4d4d4;
+      --color-ring: rgb(0 0 0 / 0.07);
+      --color-media-outline: rgb(0 0 0 / 0.1);
+      --color-shadow: rgb(0 0 0 / 0.06);
+      --color-shadow-strong: rgb(0 0 0 / 0.12);
+      --color-brand: #171717;
+      --color-brand-hover: #404040;
+      --color-on-brand: #ffffff;
+    }
+  }
+}
+.post-grid .is-kumin {
+  background-color: #b63839;
+}
+.post-grid .is-nami {
+  background-color: #1c483c;
+}
+.section-main .post__title {
+  color: #323232;
+}
+.post__title {
+  font-size: 28px;
+  color: #fff;
+  margin-top: 60px;
+}
+.section-main .post--feature .post__meta {
+  color: #323232;
+}
+.post--feature .post__meta {
+  font-size: 28px;
+  font-weight: 900;
+  color: #fff;
+}
+.today-post-ttl {
+  font-size: calc(32 / 375 * 100vw);
+  color: #323232;
+}
+@media (width >= 768px) {
+  .today-post-ttl {
+    font-size: min(calc(40 / 1440 * 100vw), 40px);
+  }
+}
+.post__cta.arrow-link {
+  padding: 32px;
+  background-color: #323232;
+  display: inline-block;
+  width: max-content;
+  font-size: 1rem;
+}
+@media (width >= 768px) {
+  .post__cta.arrow-link {
+    padding: 32px;
+    background-color: #323232;
+    display: inline-block;
+    width: max-content;
+    font-size: calc(20 / 1440 * 100vw);
+  }
+}
+.post__link {
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+}
+.section-main .post__link {
+  display: block;
+}
+.post-category-nami,
+.post-category-kuu {
+  padding: 20px;
+  width: max-content;
+  font-size: 18px;
+  line-height: 1;
+  margin-top: 48px;
+}
+@media (width >= 768px) {
+  .post-category-nami,
+  .post-category-kuu {
+    padding: 20px;
+    width: max-content;
+    font-size: 24px;
+    margin-top: 40px;
+  }
+}
+.post-category-nami {
+  background-color: #1c483c;
+}
+.post-category-kuu {
+  background-color: #b63839;
+}
+
+.post__link-inner {
+  padding-inline: 20px;
+  display: block;
+}
+@media (width >= 768px) {
+  .post__link-inner {
+    display: grid;
+    align-items: center;
+    grid-template-columns: calc(351 / 1440 * 100vw) 1fr calc(240 / 1440 * 100vw);
+    padding-inline: calc(40 / 1440 * 100vw);
+  }
+}
+.home-intro-ttl {
+  font-family: "Dela Gothic One", sans-serif;
+  font-size: calc(72 / 375 * 100vw);
+  left: 10px;
+  line-height: 1;
+}
+@media (width >= 768px) {
+  .home-intro-ttl {
+    position: relative;
+    left: 10px;
+    font-size: calc(152 / 1440 * 100vw);
+  }
+}
+.intro-loop-wrap {
+  overflow: clip;
+}
+.intro-loop {
+  width: max-content;
+  font-family: "Dela Gothic One", sans-serif;
+  font-size: 33px;
+  display: flex;
+  flex-wrap: nowrap;
+}
+.intro-loop span {
+  display: block;
+  padding-right: 8px;
+  animation: loop-left 30s linear infinite;
+}
+@keyframes loop-left {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-100%);
+  }
+}
+.home-intro-countdown {
+  font-size: 28px;
+  text-align: center;
+  margin-block: 60px;
+}
+@media (width >= 768px) {
+  .home-intro-countdown {
+    font-size: calc(28 / 1440 * 100vw);
+    text-align: center;
+    margin-block: 80px;
+  }
+}
+.post-header__bg {
+  color: #fff;
+  padding-top: 122px;
+  padding-bottom: 118px;
+  position: relative;
+}
+.is-kumin .post-header__bg {
+  background-color: #b63839;
+}
+.is-nami .post-header__bg {
+  background-color: #1c483c;
+}
+.post-header-top a {
+  color: #fff;
+  padding-inline: 32px;
+  padding-block: 22px;
+}
+@media (width >= 768px) {
+  .post-header-top a {
+    padding-inline: 34px;
+    padding-block: 23px;
+  }
+}
+.is-kumin .post-header-top a {
+  background-color: #b63839;
+}
+.is-nami .post-header-top a {
+  background-color: #1c483c;
+}
+.post-header-heading {
+  font-size: 36px;
+  font-family: var(--ff-dela);
+  margin-bottom: 21px;
+}
+@media (width >= 768px) {
+  .post-header-heading {
+    font-size: 48px;
+  }
+}
+
+@media (width >= 768px) {
+  .post-header-top {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 40px;
+    margin-block: auto;
+    display: flex;
+    align-items: center;
+  }
+}
+.post-header-wrapper {
+  position: relative;
+  padding-top: 8px;
+  padding-bottom: 21px;
+}
+@media (width >= 768px) {
+  .post-header-wrapper {
+    padding-top: 60px;
+    padding-bottom: 40px;
+  }
+}
+.post-assignee {
+  color: inherit;
+  background-color: #fff;
+  padding: 20px;
+  font-size: 20px;
+  margin-bottom: 60px;
+  display: inline-block;
+}
+.is-kumin .post-assignee {
+  color: var(--color-ku);
+}
+.is-nami .post-assignee {
+  color: var(--color-nami);
+}
+.post-header__bg-inner {
+  padding-inline: 5vi;
+  max-inline-size: 1200px;
+  box-sizing: content-box;
+  margin-inline: auto;
+}
+.post-date {
+  font-size: 40px;
+  font-weight: 900;
+}
+@media (width >= 768px) {
+  .post-date {
+    font-size: 64px;
+  }
+}
+.post-countdown {
+  font-family: var(--ff-neokuro);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+@media (width >= 768px) {
+  .post-countdown {
+    font-size: 28px;
+  }
+}
+.site-footer {
+  background-color: #323232;
+  overflow: clip;
+  position: relative;
+  padding-bottom: 20px;
+}
+/* 担当者ごとに footer の背景色を分ける（body の is-kumin / is-nami を利用） */
+.is-kumin .site-footer {
+  background-color: #b63839;
+}
+.is-nami .site-footer {
+  background-color: #27463b;
+}
+.site-footer-bg {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.site-footer-ttl {
+  font-size: calc(96 / 375 * 100vw);
+  color: #fff;
+  font-family: var(--ff-dela);
+  line-height: 0.8;
+  text-wrap: nowrap;
+  margin-bottom: 60px;
+  position: relative;
+  bottom: calc(20 / 375 * 100vw);
+}
+@media (width >= 768px) {
+  .site-footer-ttl {
+    font-size: calc(200 / 1440 * 100vw);
+    margin-bottom: 74px;
+    bottom: calc(30 / 1440 * 100vw);
+  }
+}
+.site-footer-contact {
+  color: #323232;
+  margin-left: auto;
+  font-size: 20px;
+}
+.site-footer-contact a {
+  background-color: #fff;
+  color: #323232;
+  font-size: 16px;
+  padding-inline: 32px;
+  padding-block: 40px;
+  display: flex;
+  align-items: center;
+  column-gap: 22px;
+  text-decoration: none;
+}
+@media (width >= 768px) {
+  .site-footer-contact a {
+    padding-inline: 32px;
+    padding-block: 40px;
+    font-size: 20px;
+  }
+}
+.site-footer-copy {
+  color: #fff;
+  margin-top: 50px;
+}
+.site-footer-contact-wrapper {
+  display: flex;
+  justify-content: center;
+}
+@media (width >= 768px) {
+  .site-footer-copy {
+    margin-top: 10px;
+  }
+  .site-footer-contact-wrapper {
+    justify-content: end;
+    width: calc(1360 / 1440 * 100%);
+  }
+}
+.site-footer-contact {
+  display: inline-block;
+}
+.post-open {
+  padding-block: 115px;
+  background-color: #323232;
+  color: #fff;
+  text-align: center;
+}
+.post-open-sm {
+  font-size: 28px;
+  font-family: var(--ff-neokuro);
+}
+.post-open-lg {
+  font-size: 48px;
+  font-family: var(--ff-neokuro);
+}
+.post-open-loop {
+  padding-block: 48px;
+}
+@media (width >= 768px) {
+  .post-open-loop {
+    padding-block: 80px;
+  }
+}
+.advent-cell-clip {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  /* 画像は固定し、マスク（clip-path）の図形だけを拡縮する。
+     通常時：図形を広げて画像をセル全面に見せる。ホバー：本来の図形に縮めて背景を見せる */
+  transition:
+    clip-path 0.4s cubic-bezier(0.7, 0, 0.2, 1),
+    -webkit-clip-path 0.4s cubic-bezier(0.7, 0, 0.2, 1);
+  will-change: clip-path;
+}
+/* nami（ひし形）：通常時は中心から約1.5倍に広げた頂点で四隅を覆う */
+.advent-cell-clip--nami {
+  clip-path: polygon(95% -25%, 125% 95%, 5% 125%, -25% 5%);
+  -webkit-clip-path: polygon(95% -25%, 125% 95%, 5% 125%, -25% 5%);
+}
+.advent-cell__link:hover .advent-cell-clip--nami {
+  clip-path: polygon(80% 0%, 100% 80%, 20% 100%, 0% 20%);
+  -webkit-clip-path: polygon(80% 0%, 100% 80%, 20% 100%, 0% 20%);
+}
+/* nami2（アーチ/ドーム型）：偶数番目の nami セル。上部が半円、下部が矩形。
+   SVG のアーチを % ポリゴンで近似（上部半円をサンプリング）し、nami と同じく
+   通常時は中心から約1.6倍に広げて四隅を覆い、ホバーで本来のアーチ形に縮む。 */
+.advent-cell-clip--nami2 {
+  clip-path: polygon(
+    -25.5% 50%,
+    -25.14% 42.6%,
+    -24.05% 35.27%,
+    -22.25% 28.08%,
+    -19.75% 21.11%,
+    -16.59% 14.41%,
+    -12.78% 8.05%,
+    -8.36% 2.1%,
+    -3.39% -3.39%,
+    2.1% -8.36%,
+    8.05% -12.78%,
+    14.41% -16.59%,
+    21.11% -19.75%,
+    28.08% -22.25%,
+    35.27% -24.05%,
+    42.6% -25.14%,
+    50% -25.5%,
+    57.4% -25.14%,
+    64.73% -24.05%,
+    71.92% -22.25%,
+    78.89% -19.75%,
+    85.59% -16.59%,
+    91.95% -12.78%,
+    97.9% -8.36%,
+    103.39% -3.39%,
+    108.36% 2.1%,
+    112.78% 8.05%,
+    116.59% 14.41%,
+    119.75% 21.11%,
+    122.25% 28.08%,
+    124.05% 35.27%,
+    125.14% 42.6%,
+    125.5% 50%,
+    125.5% 125.5%,
+    -25.5% 125.5%
+  );
+  -webkit-clip-path: polygon(
+    -25.5% 50%,
+    -25.14% 42.6%,
+    -24.05% 35.27%,
+    -22.25% 28.08%,
+    -19.75% 21.11%,
+    -16.59% 14.41%,
+    -12.78% 8.05%,
+    -8.36% 2.1%,
+    -3.39% -3.39%,
+    2.1% -8.36%,
+    8.05% -12.78%,
+    14.41% -16.59%,
+    21.11% -19.75%,
+    28.08% -22.25%,
+    35.27% -24.05%,
+    42.6% -25.14%,
+    50% -25.5%,
+    57.4% -25.14%,
+    64.73% -24.05%,
+    71.92% -22.25%,
+    78.89% -19.75%,
+    85.59% -16.59%,
+    91.95% -12.78%,
+    97.9% -8.36%,
+    103.39% -3.39%,
+    108.36% 2.1%,
+    112.78% 8.05%,
+    116.59% 14.41%,
+    119.75% 21.11%,
+    122.25% 28.08%,
+    124.05% 35.27%,
+    125.14% 42.6%,
+    125.5% 50%,
+    125.5% 125.5%,
+    -25.5% 125.5%
+  );
+}
+.advent-cell__link:hover .advent-cell-clip--nami2 {
+  clip-path: polygon(
+    2.8% 50%,
+    3.03% 45.37%,
+    3.71% 40.79%,
+    4.83% 36.3%,
+    6.39% 31.94%,
+    8.37% 27.75%,
+    10.75% 23.78%,
+    13.51% 20.06%,
+    16.62% 16.62%,
+    20.06% 13.51%,
+    23.78% 10.75%,
+    27.75% 8.37%,
+    31.94% 6.39%,
+    36.3% 4.83%,
+    40.79% 3.71%,
+    45.37% 3.03%,
+    50% 2.8%,
+    54.63% 3.03%,
+    59.21% 3.71%,
+    63.7% 4.83%,
+    68.06% 6.39%,
+    72.25% 8.37%,
+    76.22% 10.75%,
+    79.94% 13.51%,
+    83.38% 16.62%,
+    86.49% 20.06%,
+    89.25% 23.78%,
+    91.63% 27.75%,
+    93.61% 31.94%,
+    95.17% 36.3%,
+    96.29% 40.79%,
+    96.97% 45.37%,
+    97.2% 50%,
+    97.2% 97.2%,
+    2.8% 97.2%
+  );
+  -webkit-clip-path: polygon(
+    2.8% 50%,
+    3.03% 45.37%,
+    3.71% 40.79%,
+    4.83% 36.3%,
+    6.39% 31.94%,
+    8.37% 27.75%,
+    10.75% 23.78%,
+    13.51% 20.06%,
+    16.62% 16.62%,
+    20.06% 13.51%,
+    23.78% 10.75%,
+    27.75% 8.37%,
+    31.94% 6.39%,
+    36.3% 4.83%,
+    40.79% 3.71%,
+    45.37% 3.03%,
+    50% 2.8%,
+    54.63% 3.03%,
+    59.21% 3.71%,
+    63.7% 4.83%,
+    68.06% 6.39%,
+    72.25% 8.37%,
+    76.22% 10.75%,
+    79.94% 13.51%,
+    83.38% 16.62%,
+    86.49% 20.06%,
+    89.25% 23.78%,
+    91.63% 27.75%,
+    93.61% 31.94%,
+    95.17% 36.3%,
+    96.29% 40.79%,
+    96.97% 45.37%,
+    97.2% 50%,
+    97.2% 97.2%,
+    2.8% 97.2%
+  );
+}
+/* kuu（円）：通常時は四隅を覆う半径71%、ホバーで内接する50%に縮む */
+.advent-cell-clip--kuu {
+  clip-path: circle(71% at 50% 50%);
+  -webkit-clip-path: circle(71% at 50% 50%);
+}
+.advent-cell__link:hover .advent-cell-clip--kuu {
+  clip-path: circle(50% at 50% 50%);
+  -webkit-clip-path: circle(50% at 50% 50%);
+}
+/* kuu2（四角）：偶数個目の kuu セル。通常時はセル全面、ホバーで中央に縮む。
+   kuu の円の面積比（71%→50%）に合わせて約14.6%インセットさせる。 */
+.advent-cell-clip--kuu2 {
+  clip-path: inset(0);
+  -webkit-clip-path: inset(0);
+}
+.advent-cell__link:hover .advent-cell-clip--kuu2 {
+  clip-path: inset(8% 3% 8% 3%);
+  -webkit-clip-path: inset(8% 3% 8% 3%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .advent-cell-clip {
+    transition: none;
+  }
+}
+/* Featured image fills the tile, sitting behind the text overlay. */
+.advent-cell__image {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.advent-cell-clip::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  content: "";
+  background-color: rgba(28, 72, 60, 0.5);
+  transition: opacity 0.4s cubic-bezier(0.7, 0, 0.2, 1);
+}
+.advent-cell-clip.advent-cell-clip--kuu::after {
+  background-color: rgba(182, 56, 57, 0.5);
+}
+/* ホバー時は写真にかかっているカラーオーバーレイを外す */
+.advent-cell__link:hover .advent-cell-clip::after {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .advent-cell-clip::after {
+    transition: none;
+  }
+}
+.post-category-nami,
+.post-category-kuu {
+  color: #fff;
+}
+.post__cta {
+  color: #fff;
+}
+.post__title-today {
+  color: #323232;
+  font-size: min(calc(40 / 1440 * 100vw), 40px);
+}
+.post__meta-today {
+  font-size: 20px;
+}
+@media (width >= 768px) {
+  .post__meta-today {
+    font-size: calc(24 / 1440 * 100vw);
+  }
+}
+.home-intro-ttl-date {
+  font-size: 22px;
+  margin-top: 1rem;
+}
+
+@media (width >= 768px) {
+  .home-intro-ttl-date {
+    font-size: 22px;
+    margin-top: 1rem;
+    margin-inline: 30px;
+  }
+  .home-intro-ttl-date {
+    font-size: 33px;
+  }
+}
+.post-header-top {
+  display: flex;
+  justify-content: end;
+  padding-inline: 18px;
+}
+.u-wbr.sp {
+  display: block;
+}
+.u-wbr.pc {
+  display: none;
+}
+@media (width >= 768px) {
+  .u-wbr.sp {
+    display: none;
+  }
+  .u-wbr.pc {
+    display: block;
+  }
+}
+.advent-last__block {
+  background-color: #323232;
+  color: #fff;
+}
+.advent-last__block-open {
+  font-size: 36px;
+}
+@media (width >= 768px) {
+  .advent-last__block-open {
+    font-size: 48px;
+  }
+}
+.advent-last__block-date {
+  font-size: 20px;
+}
+@media (width >= 768px) {
+  .advent-last__block-date {
+    font-size: 28px;
+  }
+}
+.advent-last__block-grid {
+  display: grid;
+  place-items: center;
+  padding-block: 115px;
+  margin-top: 10px;
+}
+@media (width >= 768px) {
+  .advent-last__block-grid {
+    display: grid;
+    place-items: center;
+    padding-block: 125px;
+    margin-top: 10px;
+  }
+}
+.post-facts-wrap {
+  margin-bottom: 40px;
+}
+@media (width >= 768px) {
+  .post-facts-wrap {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    margin-bottom: 40px;
+  }
+}
+.advent-about__name {
+  font-size: 32px;
+}
+@media (width >= 768px) {
+  .advent-about__name {
+    font-size: calc(40 / 1440 * 100vw);
+  }
+}
+.advent-about__item {
+  color: #fff;
+}
+@media (width >= 768px) {
+  .advent-about__items {
+    display: flex;
+    column-gap: 10px;
+  }
+  .advent-about__item {
+    width: 50%;
+  }
+}
+.advent-about__item--nami {
+  background-color: #004c3d;
+}
+.advent-about__item--kumin {
+  background-color: #b63839;
+}
+
+@media (width >= 768px) {
+  .advent-about__item-top {
+    display: flex;
+    justify-content: space-between;
+  }
+}
+.advent-about__item-list {
+  display: flex;
+  justify-content: center;
+  column-gap: 24px;
+  padding: 18px 32px;
+  background-color: #fff;
+  border-radius: 20px;
+}
+
+.advent-about__item-body {
+  padding: 40px 20px;
+}
+.advent-about__name-icon {
+  max-width: 80px;
+  margin-top: 20px;
+  margin-inline: auto;
+}
+@media (width >= 768px) {
+  .advent-about__item-body {
+    padding: 40px;
+  }
+  .advent-about__name-icon {
+    width: calc(120 / 1440 * 100vw);
+    margin-top: 0px;
+    margin-inline: 0;
+    max-width: initial;
+  }
+}
+.advent-about__name-icon img {
+  width: 100%;
+}
+.advent-about__item-top {
+  margin-bottom: 40px;
+}
+.advent-about__item-list {
+  margin-top: 40px;
+}
+.advent-about__item-text {
+  font-family: "Zen Maru Gothic", sans-serif;
+  font-weight: 900;
+}
+.advent-about__item-list img {
+  height: 25px;
+  width: auto;
+}
+.advent-about__item-list {
+  width: max-content;
+}
+.advent-about__item-list-wrap {
+  display: flex;
+  justify-content: center;
+}
+.advent-about__name-label {
+  font-size: 18px;
+  margin-top: 10px;
+}
+@media (width >= 768px) {
+  .advent-about__name-label {
+    font-size: calc(24 / 1440 * 100vw);
+  }
+}
+.post-decorate--kuu {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: min(calc(100 / 375 * 100vw), 150px);
+  z-index: 2;
+}
+.post-decorate--nami {
+  position: absolute;
+  bottom: 0;
+  right: max(calc(-60 / 375 * 100vw), -60px);
+  width: min(calc(150 / 375 * 100vw), 200px);
+  z-index: 2;
+}
+.is-kumin .post-decorate--nami {
+  display: none;
+}
+.is-nami .post-decorate--kuu {
+  display: none;
+}
+@media (width >= 768px) {
+  .post-decorate--kuu {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: min(calc(300 / 1440 * 100vw), 300px);
+    z-index: 2;
+  }
+  .post-decorate--nami {
+    position: absolute;
+    bottom: 0;
+    right: max(calc(-160 / 1440 * 100vw), -160px);
+    width: min(calc(500 / 1440 * 100vw), 500px);
+    z-index: 2;
+  }
+}
+.post {
+  position: relative;
+  overflow: clip;
+}
+
+/* Adobe Fonts（neokuro）の差し替え対策：
+   body のフォント（--font-body）自体が neokuro なので、読み込み中はページ全体を隠し、
+   読み込めたら（失敗しても）ふわっと出す。
+   wf-loading / wf-active / wf-inactive は Base.astro の Typekit ローダーが <html> に付ける */
+.wf-loading body {
+  opacity: 0;
+}
+:is(.wf-active, .wf-inactive) body {
+  opacity: 1;
+  transition: opacity 0.3s;
+}
+.intro {
+  overflow: clip;
+}
+.emdash-table th {
+  background: transparent !important;
+}
+.emdash-table td,
+.emdash-table tbody tr {
+  background: transparent !important;
+}

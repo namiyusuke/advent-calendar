@@ -1,0 +1,1026 @@
+---
+import { getEmDashCollection, getSiteSettings } from "emdash";
+import Base from "../layouts/Base.astro";
+import Loop from "../components/Loop.astro";
+import LoadingPresent from "../components/LoadingPresent.astro";
+import x from "../img/x.png";
+import instagram from "../img/instagram.png";
+import codepen from "../img/codepen.png";
+import note from "../img/note.png";
+import base from "../img/base.png";
+import kuu from "../img/kuu.png";
+import nami from "../img/nami.png";
+import mouseSanta from "../img/santa-opening.svg";
+import { resolveBlogSiteIdentity } from "../utils/site-identity";
+
+// ローディングの切り替え："santa"（第一案：サンタ）／ "present"（第二案：プレゼント箱）
+const LOADING = "santa" as "santa" | "present";
+
+// Advent calendar runs across the first 24 days of December 2026.
+const YEAR = 2026;
+const MONTH = 12;
+const DAYS = 24;
+
+// Pull every published post so we can slot each one onto its advent day.
+// Ordered ascending so the earliest post wins if two share a day.
+const [{ entries: posts, cacheHint }, settings] = await Promise.all([
+	getEmDashCollection("posts", {
+		status: "published",
+		orderBy: { published_at: "asc" },
+		limit: 100,
+	}),
+	getSiteSettings(),
+]);
+const { siteTitle, siteTagline } = resolveBlogSiteIdentity(settings);
+
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+
+// Read the calendar date in JST so a post scheduled for 0:00 JST lands on the
+// right day regardless of the server's timezone.
+const jstDate = (date: Date) => {
+	const parts = new Intl.DateTimeFormat("en-CA", {
+		timeZone: "Asia/Tokyo",
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+	}).formatToParts(date);
+	const get = (type: string) =>
+		Number(parts.find((p) => p.type === type)?.value);
+	return { year: get("year"), month: get("month"), day: get("day") };
+};
+
+// Map advent day (1..24) -> the post published on that day.
+const postByDay = new Map<number, (typeof posts)[number]>();
+for (const post of posts) {
+	const publishedAt = post.data.publishedAt;
+	if (!publishedAt) continue;
+	const { year, month, day } = jstDate(publishedAt);
+	if (year !== YEAR || month !== MONTH) continue;
+	if (day < 1 || day > DAYS) continue;
+	if (!postByDay.has(day)) postByDay.set(day, post);
+}
+const formatDateTime = (date: Date) => {
+	const parts = new Intl.DateTimeFormat("ja-JP", {
+		timeZone: "Asia/Tokyo",
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+		hour: "2-digit",
+		minute: "2-digit",
+		hour12: false,
+	}).formatToParts(date);
+	const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+	return `${get("year")}/${get("month")}/${get("day")}`;
+};
+const cells = Array.from({ length: DAYS }, (_, i) => {
+	const day = i + 1;
+	return {
+		day,
+		label: `12/${String(day).padStart(2, "0")}`,
+		post: postByDay.get(day) ?? null,
+	};
+});
+const openedCount = cells.filter((c) => c.post).length;
+const latestPost = posts
+	.filter((p) => p.data.publishedAt)
+	.reduce((latest, p) =>
+		!latest || p.data.publishedAt > latest.data.publishedAt ? p : latest,
+	null);
+const latestAssignee = latestPost?.data.assignee || "Untitled";
+const latestAssigneeName =
+	{ くうみん: "kuu", nami: "nami" }[latestAssignee] ?? null;
+// Resolve a media object (featured_image) to a usable URL.
+// Handles hydrated media (url/src) and local uploads (storageKey/id).
+function resolveImageUrl(img: unknown): string | undefined {
+	if (!img || typeof img !== "object") return undefined;
+	const image = img as Record<string, unknown>;
+	if (typeof image.url === "string" && image.url) return image.url;
+	if (typeof image.src === "string" && image.src) {
+		return image.src.startsWith("http")
+			? image.src
+			: `${Astro.url.origin}${image.src}`;
+	}
+	const meta = image.meta as Record<string, unknown> | undefined;
+	const storageKey =
+		(typeof meta?.storageKey === "string" ? meta.storageKey : undefined) ||
+		(typeof image.id === "string" ? image.id : undefined);
+	if (storageKey) return `${Astro.url.origin}/_emdash/api/media/file/${storageKey}`;
+	return undefined;
+}
+---
+
+<Base title={siteTitle} description={siteTagline}>
+	<!-- ローディングはセッション（タブ）で最初の 1 回だけ。
+	     2 回目以降は描画前に html へ .loading-seen を付けて非表示にする（ちらつき防止のためインラインで即実行） -->
+	<script is:inline>
+		try {
+			if (sessionStorage.getItem("loading-seen")) {
+				document.documentElement.classList.add("loading-seen");
+			} else {
+				sessionStorage.setItem("loading-seen", "1");
+			}
+		} catch (e) {}
+	</script>
+	{LOADING === "santa" && (
+	<div class="loading" aria-hidden="true">
+		<img class="loading__santa" src={mouseSanta.src} width={mouseSanta.width} height={mouseSanta.height} alt="" />
+		<p class="home-intro-ttl loading__ttl">
+			<span class="loading__line">{[..."Advent"].map((c, i) => <span class="loading__ch" style={`--i:${i}`}>{c}</span>)}</span><span class="loading__line">{[..."Calendar"].map((c, i) => <span class="loading__ch" style={`--i:${i + 6}`}>{c}</span>)}</span>
+		</p>
+	</div>
+	)}
+	{LOADING === "present" && <LoadingPresent />}
+	<header class="band intro">
+		<Loop />
+		<div class="frame home-intro">
+			<div>
+				<h1 class="home-intro-ttl magnet" aria-label="Advent Calendar">Advent <br class="u-wbr sp">Calendar</h1>
+				<p class="home-intro-ttl-date">2026.12.01-12.25</p>
+			</div>
+		</div>
+		<p class="home-intro-countdown">
+			Day{String(openedCount).padStart(2, "0")} / 25
+		</p>
+	</header>
+
+	<section class="band section" aria-labelledby="advent-heading">
+		{/* PC / SP を 1 本の video にまとめ、<source media> で画面幅に合う方だけ読み込む */}
+		<video
+			class="scene-video"
+			autoplay
+			muted
+			loop
+			playsinline
+			preload="metadata"
+			aria-hidden="true"
+		>
+			<source src="/videos/scene_mozaic_sp_1.min.mp4" type="video/mp4" media="(max-width: 720px)" />
+			<source src="/videos/scene_mozaic_2.min.mp4" type="video/mp4" />
+		</video>
+		<div class="frame">
+			{latestPost && (
+				<a href={`/posts/${latestPost.id}`} class="today-post-link post__link-inner">
+					<div class="">
+						<p class="today-post-ttl">today’s post</p>
+						<span class="post__meta post__meta-today">
+							{
+								latestPost.data.publishedAt && (
+									<time datetime={latestPost.data.publishedAt.toISOString()}>
+										{formatDateTime(latestPost.data.publishedAt)}
+									</time>
+								)
+							}
+						</span>
+						{latestAssigneeName && (
+							<p class={`post-category-${latestAssigneeName}`}>
+								{latestAssigneeName}
+							</p>
+						)}
+					</div>
+
+					<h2 class="post__title post__title-today">
+						{latestPost.data.title || "Untitled"}
+					</h2>
+					<span class="post__cta arrow-link" aria-hidden="true">
+						今日の記事へ
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.75"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						>
+							<path d="M5 12h14" />
+							<path d="m12 5 7 7-7 7" />
+						</svg>
+					</span>
+				</a>
+			)}
+			<ul class="advent-grid">
+				{
+					cells.map((cell) => {
+						const markWord = cell.day % 2 === 1 ? "nami" : "kuu";
+						const markUnit = Array(4).fill(markWord).join(" ");
+						const marqueeRows = [
+							{ d: "22s", rev: false },
+							{ d: "30s", rev: true },
+							{ d: "26s", rev: false },
+							{ d: "34s", rev: true },
+						];
+						return (
+						<li
+							class:list={[
+								"advent-cell",
+								cell.day % 2 === 1 ? "advent-cell--nami" : "advent-cell--kuu",
+								cell.post && "is-open",
+							]}
+						>
+							{cell.post ? (
+								<a href={`/posts/${cell.post.id}`} class="advent-cell__link">
+									<div
+										class:list={[
+											"advent-cell-clip",
+											cell.day % 2 === 0 && "advent-cell-clip--kuu",
+											cell.day % 4 === 0 && "advent-cell-clip--kuu2",
+											cell.day % 2 === 1 &&
+												(cell.day % 4 === 3
+													? "advent-cell-clip--nami2"
+													: "advent-cell-clip--nami"),
+										]}
+									>
+										{resolveImageUrl(cell.post.data.featured_image) && (
+											<img
+												class="advent-cell__image"
+												src={resolveImageUrl(cell.post.data.featured_image)}
+												alt=""
+												loading="lazy"
+												decoding="async"
+											/>
+										)}
+									</div>
+									<span class="advent-cell__overlay">
+										<span class="advent-cell__date">
+											{cell.label}
+										</span>
+										<span class="advent-cell__title">
+											{cell.post.data.title || "Untitled"}
+										</span>
+									</span>
+								</a>
+							) : (
+								<div class="advent-cell__inner">
+									<span class="advent-cell__date">{cell.label}</span>
+									<span class="advent-cell__open">0:00 open</span>
+								</div>
+							)}
+								<span class="advent-cell__mark" aria-hidden="true">
+									{marqueeRows.map((r) => (
+										<span
+											class:list={[
+												"advent-cell__marquee-row",
+												r.rev && "advent-cell__marquee-row--rev",
+											]}
+											style={`--d:${r.d}`}
+										>
+											<span>{markUnit}</span>
+											<span>{markUnit}</span>
+										</span>
+									))}
+								</span>
+						</li>
+						);
+					})
+				}
+			</ul>
+			<div class="advent-last__block">
+				<div class="advent-last__block-grid">
+					<p class="advent-last__block-date">12/25</p>
+					<p class="advent-last__block-open">0:00 open</p>
+				</div>
+			</div>
+			<div class="post-open-loop">
+				<Loop />
+			</div>
+			<div class="advent-about__items">
+				<div class="advent-about__item advent-about__item--nami">
+					<div class="advent-about__item-body">
+						<div class="advent-about__item-top">
+							<div class="">
+								<h3 class="advent-about__name">
+									nami / engineer
+								</h3>
+								<p class="advent-about__name-label">
+								Attcraft 企画実装担当
+								</p>
+							</div>
+							<div class="advent-about__name-icon">
+								<img src={nami.src} alt="" width={nami.width} height={nami.height}>
+							</div>
+						</div>
+						<div class="advent-about__item-bottom">
+							<div class="">
+								<p class="advent-about__item-text">
+									普段はフロントエンジニアしてます！アニメーションとかインタラクションとか好きです。体動かすが好きで最近は『お前もボディビルダーにならないか？』と誘われますがならないです。
+								</p>
+							</div>
+							<div  class="advent-about__item-list-wrap">
+								<ul class="advent-about__item-list">
+									<li>
+										<a target="_blank" rel="noopener" href="https://x.com/yusuke_nm">
+											<img src={x.src} alt="X" width={x.width} height={x.height}>
+										</a>
+									</li>
+									<li>
+										<a target="_blank" rel="noopener" href="https://codepen.io/nami__nami">
+											<img src={codepen.src} alt="CodePen" width={codepen.width} height={codepen.height}>
+										</a>
+									</li>
+								</ul>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div class="advent-about__item advent-about__item--kumin">
+					<div class="advent-about__item-body">
+						<div class="advent-about__item-top">
+							<div class="">
+								<h3 class="advent-about__name">
+									kuu / designer
+								</h3>
+								<p class="advent-about__name-label">
+									Attcraft 企画設計デザイン担当
+								</p>
+							</div>
+							<div class="advent-about__name-icon">
+								<img src={kuu.src} alt="" width={kuu.width} height={kuu.height}>
+							</div>
+						</div>
+						<div class="advent-about__item-bottom">
+							<div class="">
+								<p class="advent-about__item-text">Web周りのデザインとディレクションを中心に、企画から形にするまでを手がけています。写真ログサイト「Photoire」やZINE制作など、好きなものを形にしてものづくりを楽しんでいます。</p>
+							</div>
+							<div class="advent-about__item-list-wrap">
+								<ul class="advent-about__item-list">
+									<li>
+										<a target="_blank" rel="noopener" href="https://x.com/kuumin_design">
+											<img src={x.src} alt="X" width={x.width} height={x.height}>
+										</a>
+									</li>
+									<li>
+										<a target="_blank" rel="noopener" href="https://www.instagram.com/kuu_attdesign/">
+											<img src={instagram.src} alt="Instagram" width={instagram.width} height={instagram.height}>
+										</a>
+									</li>
+									<li>
+										<a target="_blank" rel="noopener" href="https://note.com/kuumin_design/">
+											<img src={note.src} alt="note" width={note.width} height={note.height}>
+										</a>
+									</li>
+									<li>
+										<a target="_blank" rel="noopener" href="https://attdesign.base.shop/">
+											<img src={base.src} alt="BASE" width={base.width} height={base.height}>
+										</a>
+									</li>
+								</ul>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+</Base>
+
+<style>
+	.scene-video {
+		display: block;
+		width: 100%;
+		height: auto;
+		border-top: 10px solid #1C483C;
+		border-bottom: 10px solid #1C483C;
+	}
+
+	/* Loading：①サンタが出る → ②帽子を軸に大きくなりながら消える → ③タイトルが 1 文字ずつ出る → loading がフェードアウト */
+	.loading {
+		position: fixed;
+		inset: 0;
+		z-index: 1000;
+		display: grid;
+		place-items: center;
+		background: #fff;
+		pointer-events: none;
+		animation: loading-out 0.6s ease 4.4s forwards;
+		--ch-start: 2.6s; /* サンタが消えてから文字を出し始める */
+		/* 減衰振動（バネ）のイージング。値が 1 を超える／下回ることでなめらかに弾む */
+		--spring: linear(0, 0.18, 0.415, 0.663, 0.892, 1.079, 1.211, 1.286, 1.309, 1.29, 1.24, 1.174, 1.103, 1.037, 0.982, 0.942, 0.919, 0.911, 0.916, 0.93, 0.948, 0.969, 0.988, 1.004, 1.016, 1.023, 1.025, 1.024, 1.021, 1.015, 1.01, 1.004, 0.999, 0.996, 0.994, 0.993, 0.993, 0.994, 0.995, 0.997, 1);
+	}
+
+	/* サンタと文字を同じ位置（画面中央）に重ねる */
+	.loading > * {
+		grid-area: 1 / 1;
+	}
+
+	/* サンタ：帽子のポンポン（上端中央）を軸にする */
+	.loading__santa {
+		width: min(28vw, 140px);
+		height: auto;
+		transform-origin: 50% 7%;
+		opacity: 0;
+		animation:
+			loading-santa-in 0.4s ease-out 0.1s forwards,
+			loading-santa-grow .4s cubic-bezier(0.22, 1, 0.36, 1) 0.6s forwards;
+	}
+
+	/* ① ふわっと出る */
+	@keyframes loading-santa-in {
+		from {
+			opacity: 0;
+			translate: 0 12px;
+		}
+		to {
+			opacity: 1;
+			translate: 0 0;
+		}
+	}
+
+	/* ② 帽子を軸に一気に大きくなりながら消える */
+	@keyframes loading-santa-grow {
+		from {
+			opacity: 1;
+			scale: 1;
+		}
+		60% {
+			opacity: 1;
+		}
+		to {
+			opacity: 1;
+			scale: 40;
+		}
+	}
+
+	.loading__ttl {
+		left: 0;
+		margin: 0;
+		color: #323232;
+		white-space: nowrap;
+		text-align: center;
+	}
+
+	/* ---------- 文字が 1 つずつタイトルの位置へ飛んでいく ----------
+	   JS が本物の .home-intro-ttl の各文字の位置を測れたら .is-flying を付ける。
+	   （測れないときは従来どおり loading ごとフェードアウト） */
+	.loading.is-flying {
+		--fly-start: 4.4s; /* 文字が出そろってから飛び始める */
+		/* 背景だけ透明にしてページを見せる（文字は飛んでいる最中なので残す） */
+		animation: loading-bg-out 0.8s ease var(--fly-start) forwards;
+	}
+	.loading.is-flying .loading__santa {
+		animation:
+			loading-santa-in 0.4s ease-out 0.1s forwards,
+			loading-santa-grow 2.0s cubic-bezier(0.76, 0, 0.24, 1) 0.6s forwards,
+			loading-fade-out 0.8s ease var(--fly-start) forwards;
+	}
+	.loading.is-flying .loading__ch {
+		animation:
+			loading-ch-scale 1s var(--spring) forwards,
+			loading-ch-fly 0.7s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+		animation-delay:
+			calc(var(--ch-start) + var(--i) * 0.06s),
+			calc(var(--fly-start) + var(--i) * 0.04s);
+	}
+	/* 本物のタイトルは、文字が着地するまで隠しておく */
+	:global(html:has(.loading.is-flying:not(.is-done)) .home-intro-ttl.magnet) {
+		visibility: hidden;
+	}
+	.loading.is-done {
+		display: none;
+	}
+	/* 2 回目以降の表示ではローディングを出さない */
+	:global(html.loading-seen .loading),
+	:global(html.loading-seen .loading-present) {
+		display: none;
+	}
+
+	/* --dx / --dy：中央の位置 → 本物の文字の位置までの距離（JS で設定） */
+	@keyframes loading-ch-fly {
+		to {
+			transform: translate(var(--dx), var(--dy));
+		}
+	}
+	@keyframes loading-bg-out {
+		to {
+			background-color: transparent;
+		}
+	}
+	@keyframes loading-fade-out {
+		to {
+			opacity: 0;
+		}
+	}
+
+	/* 行（SP は 2 行） */
+	.loading__line {
+		display: block;
+		padding-block: 0.2em;
+	}
+	.loading__line + .loading__line {
+		margin-top: -0.4em;
+	}
+
+	@media (width >= 768px) {
+		.loading__line {
+			display: inline-block;
+		}
+		.loading__line + .loading__line {
+			margin-top: 0;
+			margin-left: 0.24em; /* 単語間のスペース */
+		}
+	}
+
+	/* 1 文字ずつ --i に応じて時間差で、その場でポンと出す（下からは上がらない） */
+	.loading__ch {
+		display: inline-block;
+		transform-origin: 50% 100%; /* 下端基準で伸び縮み */
+		scale: 0;
+		animation: loading-ch-scale 1s var(--spring) forwards;
+		animation-delay: calc(var(--ch-start) + var(--i) * 0.06s);
+	}
+
+	@keyframes loading-ch-scale {
+		to {
+			scale: 1;
+		}
+	}
+
+	@keyframes loading-out {
+		to {
+			opacity: 0;
+			visibility: hidden;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.loading {
+			display: none;
+		}
+	}
+
+	.home-intro {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		justify-items: center;
+		align-items: end;
+		gap: var(--spacing-6) var(--spacing-8);
+	}
+
+	@media (max-width: 720px) {
+		.home-intro {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
+	.today-post-link {
+		gap: 12px;
+		color: inherit;
+		text-decoration: none;
+		padding-block: 50px;
+	}
+
+	.today-post-link .post__title {
+		margin-block:50px;
+		font-size: 28px;
+		font-weight: 700;
+		line-height: 1.4;
+	}
+	@media (min-width: 768px) {
+		.today-post-link .post__title {
+			margin: 0;
+			font-size: calc(40 / 1440 * 100vw);
+			font-weight: 700;
+			line-height: 1.4;
+		}
+	}
+	.post__cta.arrow-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.post__cta.arrow-link svg {
+		width: 1em;
+		height: 1em;
+	}
+
+	.advent-grid {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		gap: 4px;
+	}
+
+	.advent-cell {
+		position: relative;
+		overflow: hidden;
+		min-height: 180px;
+		color: #fff;
+	}
+
+	.advent-cell--nami {
+		background-color: #1c483c;
+	}
+
+	.advent-cell--kuu {
+		background-color: #79302d;
+	}
+
+	/* Fill the whole cell so the entire tile is tappable once a post is live. */
+	.advent-cell__link,
+	.advent-cell__inner {
+		position: relative;
+		z-index: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		height: 100%;
+		padding: 16px;
+		color: inherit;
+		text-decoration: none;
+		aspect-ratio: 1/1;
+	}
+
+	/* The link's padding moves onto the overlay so the dark box can go full-bleed. */
+	.advent-cell__link {
+		padding: 0;
+	}
+
+	/* Wraps date + title; the semi-transparent box hugs whatever height they need. */
+	.advent-cell__overlay {
+		position: relative;
+		z-index: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 16px;
+		background-color: rgba(0, 0, 0, 0.5);
+	}
+
+	.advent-cell__date {
+		font-family: var(--ff-neokuro);
+		font-size: 20px;
+		line-height: 1;
+	}
+@media (min-width: 768px) {
+	.advent-cell__overlay {
+		gap:calc(8 / 1440 * 100vw);
+		padding:calc(16 / 1440 * 100vw);
+	}
+	.advent-cell__date {
+		font-size: calc(20 / 1440 * 100vw);
+	}
+}
+	.advent-cell__open {
+		font-family: var(--ff-neokuro);
+		font-size: 20px;
+		line-height: 1;
+	}
+
+	.advent-cell__title {
+		font-size: 18px;
+		font-weight: 700;
+		line-height: 1.4;
+	}
+@media (min-width: 768px) {
+		.advent-cell__title {
+		font-size: calc(18 / 1440 * 100vw);
+	}
+}
+	.advent-cell.is-open .advent-cell__link:hover .advent-cell__title {
+		text-decoration: underline;
+	}
+
+	/* Faded marquee filling the tile; revealed around the shape on hover. */
+	.advent-cell__mark {
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: 0.05em;
+		overflow: hidden;
+		font-family: "Dela Gothic One", sans-serif;
+		line-height: 0.9;
+		text-transform: uppercase;
+		color: rgba(255, 255, 255, 0.12);
+		pointer-events: none;
+		user-select: none;
+		container-type: inline-size;
+	}
+
+	/* One scrolling row: two identical halves so translateX(-50%) loops seamlessly. */
+	.advent-cell__marquee-row {
+		display: flex;
+		width: max-content;
+		font-size: 40cqw;
+		animation: advent-marquee var(--d, 30s) linear infinite;
+		will-change: transform;
+	}
+
+	.advent-cell__marquee-row--rev {
+		animation-direction: reverse;
+	}
+
+	.advent-cell__marquee-row > span {
+		flex-shrink: 0;
+		padding-right: 0.3em;
+		white-space: nowrap;
+	}
+
+	@keyframes advent-marquee {
+		to {
+			transform: translateX(-50%);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.advent-cell__marquee-row {
+			animation: none;
+		}
+	}
+
+	/* Unopened tiles keep the original static watermark (no marquee, no hover). */
+	.advent-cell__watermark {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 0;
+		font-family: "Dela Gothic One", sans-serif;
+		font-size: 62px;
+		line-height: 1;
+		text-align: center;
+		color: rgba(255, 255, 255, 0.12);
+		pointer-events: none;
+		user-select: none;
+	}
+@media (min-width: 768px) {
+	.advent-cell__watermark {
+			font-size: 118px;
+	}
+}
+	@media (max-width: 720px) {
+		.advent-grid {
+			grid-template-columns: repeat(2, 1fr);
+		}
+	}
+
+</style>
+
+<!--
+  Magnet: 「Advent Calendar」文字アニメーション。
+  JS が実行時に 1 文字ずつ .ch span を生成するため、スコープ付き <style> だと
+  当たらない。ここは is:global で記述する。
+-->
+<style is:global>
+	.home-intro-ttl.magnet {
+		white-space: nowrap;
+		user-select: none;
+		padding-top: 0.4em; /* 持ち上がり分の余白 */
+		color: #323232;
+	}
+	.home-intro-ttl.magnet .ch {
+		display: inline-block;
+		transform-origin: 50% 100%; /* 下端基準 */
+		transform:
+			translateY(calc(var(--f, 0) * -0.38em))
+			scale(calc(1 + var(--f, 0) * 0.18))
+			rotate(calc(var(--t, 0) * 1deg));
+		transition:
+			transform 0.18s cubic-bezier(0.3, 1.4, 0.5, 1),
+			color 0.2s; /* 少しオーバーシュート */
+		will-change: transform;
+	}
+	.home-intro-ttl.magnet .space {
+		display: inline-block;
+		width: 0.24em;
+	}
+	.home-intro-ttl.magnet .ch.hot {
+		color: var(--hc, #1C483C);
+	}
+
+	.home-intro-ttl.magnet .ch.land {
+		animation: magnet-land 0.85s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+		animation-delay: var(--dl, 0ms);
+	}
+
+
+	@keyframes magnet-land {
+		0% {
+			transform: translateY(calc(var(--amp) * -0.38em)) scale(calc(1 + var(--amp) * 0.18)) rotate(calc(var(--t0) * 1deg));
+		}
+		28% {
+			transform: translateY(0) scale(calc(1 + var(--amp) * 0.22), calc(1 - var(--amp) * 0.2));
+		}
+		48% {
+			transform: translateY(calc(var(--amp) * -0.16em)) scale(calc(1 - var(--amp) * 0.06), calc(1 + var(--amp) * 0.08));
+		}
+		64% {
+			transform: translateY(0) scale(calc(1 + var(--amp) * 0.1), calc(1 - var(--amp) * 0.09));
+		}
+		80% {
+			transform: translateY(calc(var(--amp) * -0.04em));
+		}
+		100% {
+			transform: none;
+		}
+	}
+
+	/* 動きを減らす設定では静止表示にする */
+	@media (prefers-reduced-motion: reduce) {
+		.home-intro-ttl.magnet .ch {
+			transform: none !important;
+			transition: none;
+		}
+		.home-intro-ttl.magnet .ch.land {
+			animation: none;
+		}
+	}
+</style>
+
+<script>
+	function initMagnet(
+		st: HTMLElement,
+		{ colors = ["#1C483C", "#B63839"] }: { colors?: string[] } = {},
+	) {
+		// 1 文字ずつ span に分割（スクリーンリーダー用に aria-hidden）。
+		// <br> などの要素ノードはそのまま残す（SP 改行用タグを壊さないため）。
+		const nodes = [...st.childNodes];
+		st.textContent = "";
+		nodes.forEach((node) => {
+			if (node.nodeType === Node.ELEMENT_NODE) {
+				st.appendChild(node.cloneNode(true));
+				return;
+			}
+			[...(node.textContent ?? "")].forEach((c) => {
+				const s = document.createElement("span");
+				s.setAttribute("aria-hidden", "true");
+				if (c === " ") s.className = "space";
+				else {
+					s.className = "ch";
+					s.textContent = c;
+				}
+				st.appendChild(s);
+			});
+		});
+		const chars = [...st.querySelectorAll<HTMLElement>(".ch")];
+
+		let pointerX: number | null = null;
+		let last = performance.now();
+		let pausedUntil = 0,
+			resumeAt = 0;
+
+		// 自動走査用の「見えないカーソル」
+		let gx = Math.random(),
+			gTarget = Math.random(),
+			gWaitUntil = 0,
+			gArrived = false;
+		const pickTarget = () => {
+			let n: number;
+			do {
+				n = Math.random();
+			} while (Math.abs(n - gx) < 0.25); // 現在地から 25% 以上離れた位置のみ
+			gTarget = n;
+			gArrived = false;
+		};
+
+		st.addEventListener("pointermove", (e) => {
+			pointerX = e.clientX;
+			pausedUntil = 0;
+			resumeAt = 0;
+			chars.forEach((s) => s.classList.remove("land"));
+		});
+
+		st.addEventListener("pointerleave", () => {
+			pointerX = null;
+			const now = performance.now();
+			chars.forEach((s) => {
+				const amp = parseFloat(s.style.getPropertyValue("--f")) || 0;
+				s.classList.remove("land", "hot");
+				if (amp < 0.03) return;
+				s.style.setProperty("--amp", amp.toFixed(3));
+				s.style.setProperty("--t0", s.style.getPropertyValue("--t") || "0");
+				s.style.setProperty("--dl", Math.round((1 - amp) * 70) + "ms");
+				s.style.setProperty("--f", "0");
+				s.style.setProperty("--t", "0");
+				void s.offsetWidth; // アニメーションを確実に再スタート
+				s.classList.add("land");
+				s.addEventListener("animationend", () => s.classList.remove("land"), {
+					once: true,
+				});
+			});
+			pausedUntil = now + 1600; // バウンドを見せる時間
+			resumeAt = pausedUntil;
+			gx = Math.random();
+			pickTarget();
+		});
+
+		// 画面外ではループを止めて負荷を下げる
+		let visible = true;
+		let rafId = 0;
+		const io = new IntersectionObserver(
+			([entry]) => {
+				const nowVisible = entry.isIntersecting;
+				if (nowVisible && !visible) {
+					visible = true;
+					last = performance.now();
+					rafId = requestAnimationFrame(frame);
+				} else if (!nowVisible && visible) {
+					visible = false;
+					cancelAnimationFrame(rafId);
+				}
+			},
+			{ threshold: 0 },
+		);
+		io.observe(st);
+
+		function frame(now: number) {
+			const dt = Math.min(64, now - last);
+			last = now;
+			if (now < pausedUntil) {
+				rafId = requestAnimationFrame(frame);
+				return;
+			}
+
+			if (pointerX == null) {
+				gx += (gTarget - gx) * (1 - Math.exp(-dt / 260));
+				if (!gArrived && Math.abs(gTarget - gx) < 0.01) {
+					gArrived = true;
+					gWaitUntil = now + 250 + Math.random() * 700;
+				}
+				if (gArrived && now > gWaitUntil) pickTarget();
+			}
+
+			const r = st.getBoundingClientRect();
+			const fs = parseFloat(getComputedStyle(st).fontSize) || 100;
+			const x = pointerX ?? r.left + gx * r.width;
+			const k = pointerX != null ? 1 : Math.min(1, (now - resumeAt) / 800);
+
+			chars.forEach((s) => {
+				const b = s.getBoundingClientRect();
+				const d = (b.left + b.width / 2 - x) / fs;
+				const f = Math.max(0, 1 - Math.abs(d) / 1.4) * k;
+				s.style.setProperty("--f", f.toFixed(3));
+				s.style.setProperty("--t", (d * f * -14).toFixed(2));
+				const hot = f > 0.75;
+				if (hot && !s.classList.contains("hot")) {
+					s.style.setProperty("--hc", colors[(Math.random() * colors.length) | 0]);
+				}
+				s.classList.toggle("hot", hot);
+			});
+			rafId = requestAnimationFrame(frame);
+		}
+		rafId = requestAnimationFrame(frame);
+	}
+
+	const el = document.querySelector<HTMLElement>(".home-intro-ttl.magnet");
+	const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+	if (el && !reduce) initMagnet(el);
+</script>
+
+<script>
+	// ローディングの文字を 1 つずつ、本物の .home-intro-ttl の同じ文字の位置へ飛ばす。
+	// magnet の文字は常に transform で動いているので、getBoundingClientRect ではなく
+	// transform の影響を受けない offsetLeft / offsetTop で「本来の位置」を求める。
+	function restPos(el: HTMLElement) {
+		const parent = el.offsetParent as HTMLElement | null;
+		const base = parent ? parent.getBoundingClientRect() : { left: 0, top: 0 };
+		return {
+			x: base.left + (parent?.clientLeft ?? 0) + el.offsetLeft,
+			y: base.top + (parent?.clientTop ?? 0) + el.offsetTop,
+		};
+	}
+
+	function setupLoadingFly() {
+		const loading = document.querySelector<HTMLElement>(".loading");
+		const ttl = loading?.querySelector<HTMLElement>(".loading__ttl");
+		const real = document.querySelector<HTMLElement>(".home-intro-ttl.magnet");
+		if (!loading || !ttl || !real || loading.classList.contains("is-done")) return;
+		// 2 回目以降の表示（ローディングなし）では何もしない
+		if (document.documentElement.classList.contains("loading-seen")) return;
+		const realChars = [...real.querySelectorAll<HTMLElement>(".ch")];
+		const chars = [...ttl.querySelectorAll<HTMLElement>(".loading__ch")];
+		if (realChars.length !== chars.length) return;
+
+		// 本物は <h1> なので見出し共通の字間・太さが効いている。同じ値をコピーして文字幅を揃える
+		const rs = getComputedStyle(real);
+		ttl.style.letterSpacing = rs.letterSpacing;
+		ttl.style.fontWeight = rs.fontWeight;
+
+		chars.forEach((ch, i) => {
+			const from = restPos(ch);
+			const to = restPos(realChars[i]);
+			ch.style.setProperty("--dx", `${to.x - from.x}px`);
+			ch.style.setProperty("--dy", `${to.y - from.y}px`);
+		});
+
+		if (!loading.classList.contains("is-flying")) {
+			loading.classList.add("is-flying");
+			// 最後の文字が着地したら loading を消して本物のタイトルを出す
+			const last = chars[chars.length - 1];
+			const done = () => loading.classList.add("is-done");
+			last.addEventListener("animationend", (e) => {
+				if (e.animationName.endsWith("loading-ch-fly")) done();
+			});
+			setTimeout(done, 8000); // 念のための保険
+		}
+	}
+
+	if (document.querySelector(".loading__ttl")) {
+		// フォント読み込み後に測る（フォントで文字幅が変わるため）
+		document.fonts.ready.then(() => requestAnimationFrame(setupLoadingFly));
+		window.addEventListener("resize", setupLoadingFly);
+	}
+</script>

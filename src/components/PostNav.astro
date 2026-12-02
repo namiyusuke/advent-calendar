@@ -1,0 +1,296 @@
+---
+// 前後記事ナビゲーション（アドベントカレンダー用）
+// isOpen が false の記事はまだ公開前なので、リンクにせず「0 : 00 open」を表示する。
+export interface NavItem {
+	/** 公開済みのときのみ設定。未公開ならリンクにしない */
+	href: string | null;
+	/** 例: "12/04" */
+	date: string;
+	/** 公開済みは記事タイトル、未公開は "0 : 00 open" */
+	label: string;
+	isOpen: boolean;
+}
+
+interface Props {
+	prev?: NavItem | null;
+	next?: NavItem | null;
+}
+
+const { prev = null, next = null } = Astro.props;
+
+const ArrowLeft = `<path d="M19 12H5"></path><path d="m12 19-7-7 7-7"></path>`;
+const ArrowRight = `<path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path>`;
+---
+
+{
+	(prev || next) && (
+		<nav class="post-nav" aria-label="前後の記事">
+			{prev ? (
+				<Fragment>
+					{prev.isOpen && prev.href ? (
+						<a
+							href={prev.href}
+							class="post-nav__btn post-nav__btn--prev is-open"
+						>
+							<span class="post-nav__text-inner">
+								<svg
+									class="post-nav__arrow"
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="2"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+									set:html={ArrowLeft}
+								/>
+								<span class="post-nav__text">
+									<span class="post-nav__date">{prev.date}</span>
+									<span class="post-nav__label">{prev.label}</span>
+								</span>
+							</span>
+						</a>
+					) : (
+						<div
+							class="post-nav__btn post-nav__btn--prev is-locked"
+							aria-disabled="true"
+						>
+							<span class="post-nav__text-inner">
+								<svg
+									class="post-nav__arrow"
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="2"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+									set:html={ArrowLeft}
+								/>
+								<span class="post-nav__text">
+									<span class="post-nav__date">{prev.date}</span>
+									<span class="post-nav__label">{prev.label}</span>
+								</span>
+							</span>
+						</div>
+					)}
+				</Fragment>
+			) : (
+				<span class="post-nav__spacer" aria-hidden="true" />
+			)}
+
+			{next ? (
+				next.isOpen && next.href ? (
+					<a
+						href={next.href}
+						class="post-nav__btn post-nav__btn--next is-open"
+					>
+						<span class="post-nav__text-inner">
+							<span class="post-nav__text">
+								<span class="post-nav__date">{next.date}</span>
+								<span class="post-nav__label">{next.label}</span>
+							</span>
+							<svg
+								class="post-nav__arrow"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								aria-hidden="true"
+								set:html={ArrowRight}
+							/>
+						</span>
+					</a>
+				) : (
+					<div
+						class="post-nav__btn post-nav__btn--next is-locked"
+						aria-disabled="true"
+					>
+						<span class="post-nav__text-inner">
+							<span class="post-nav__text">
+								<span class="post-nav__date">{next.date}</span>
+								<span class="post-nav__label">{next.label}</span>
+							</span>
+							<svg
+								class="post-nav__arrow"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								aria-hidden="true"
+								set:html={ArrowRight}
+							/>
+						</span>
+					</div>
+				)
+			) : (
+				<span class="post-nav__spacer" aria-hidden="true" />
+			)}
+		</nav>
+	)
+}
+
+<style>
+	.post-nav {
+		/* デフォルト（担当者クラスが無い場合）は くうみん と同じ赤 */
+		--nav-red: var(--color-ku, #b63839);
+		--nav-red-hover: #9e2e2f;
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		gap: var(--spacing-4, 1rem);
+		margin-block-start: var(--spacing-12, 3rem);
+	}
+	@media (min-width: 768px) {
+	.post-nav {
+		/* デフォルト（担当者クラスが無い場合）は くうみん と同じ赤 */
+		--nav-red: var(--color-ku, #b63839);
+		--nav-red-hover: #9e2e2f;
+		flex-direction: row;
+		justify-content: space-between;
+		gap: var(--spacing-4, 1rem);
+		margin-block-start: 120px;
+		width: 660px;
+		margin-inline: auto;
+	}
+	}
+	/* 担当者ごとにボタンの色を切り替える（親 article の is-kumin / is-nami を参照） */
+	:global(.is-kumin) .post-nav {
+		--nav-red: var(--color-nami, #1c483c);
+		--nav-red-hover: #143328;
+	}
+
+	:global(.is-nami) .post-nav {
+		--nav-red: var(--color-ku, #b63839);
+		--nav-red-hover: #9e2e2f;
+	}
+
+	.post-nav__btn {
+		margin-inline: auto;
+		display: inline-flex;
+		gap: var(--spacing-4, 1rem);
+		min-width: min(230px, 42vw);
+		padding: 20px;
+		border: 2px solid var(--nav-red);
+		font-family: var(--ff-dela, inherit);
+		line-height: 1.2;
+		text-decoration: none;
+		width: 244px;
+		height: 110px;
+		display: flex;
+		transition:
+			background-color 0.2s ease,
+			color 0.2s ease,
+			transform 0.2s ease;
+		align-items: flex-start;
+	}
+		@media (min-width: 720px) {
+			.post-nav__btn {
+				width: 320px;
+				height: auto;
+				align-items: initial;
+			}
+		}
+
+	/* 公開済み: 赤塗り */
+	.post-nav__btn.is-open {
+		background-color: var(--nav-red);
+		color: #fff;
+		white-space:wrap;
+	}
+
+	/* 未公開: 赤枠のみ */
+	.post-nav__btn.is-locked {
+		background-color: transparent;
+		color: var(--nav-red);
+		cursor: default;
+	}
+
+	.post-nav__btn--prev {
+		margin-inline-start: auto;
+		justify-content: flex-start;
+	}
+
+	.post-nav__btn--next {
+		margin-inline-end: auto;
+		justify-content: flex-start;
+		text-align: right;
+	}
+
+	.post-nav__text {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		margin: 0;
+	}
+
+	.post-nav__date {
+		font-size: 14px;
+		font-family: var(--ff-neokuro);
+		text-align: left;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.post-nav__label {
+		font-size: var(--font-size-lg, 1.125rem);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		max-width: 16ch;
+	}
+	.post-nav__btn--next .post-nav__label{
+		text-align:left;
+	}
+	.post-nav__arrow {
+		flex-shrink: 0;
+		width: 22px;
+		height: 22px;
+	}
+	.post-nav__text-inner{
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap:10px;
+		width: 100%;
+		color: #fff;
+	}
+	a.post-nav__btn.is-open:hover {
+		background-color: var(--nav-red-hover);
+	}
+
+	a.post-nav__btn--prev.is-open:hover .post-nav__arrow {
+		transform: translateX(-3px);
+	}
+
+	a.post-nav__btn--next.is-open:hover .post-nav__arrow {
+		transform: translateX(3px);
+	}
+
+	a.post-nav__btn.is-open:focus-visible {
+		outline: 2px solid var(--nav-red);
+		outline-offset: 2px;
+	}
+
+	/* 位置合わせ用の空要素 */
+	.post-nav__spacer {
+		min-width: min(230px, 42vw);
+	}
+
+	@media (max-width: 720px) {
+		.post-nav {
+			gap: var(--spacing-3, 0.75rem);
+		}
+
+		.post-nav__btn,
+		.post-nav__spacer {
+			min-width: 0;
+		}
+
+		.post-nav__label {
+			max-width: 10ch;
+		}
+	}
+</style>

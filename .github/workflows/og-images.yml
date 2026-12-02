@@ -1,0 +1,62 @@
+# 記事ごとの OGP 画像を作って R2 に置く（og/src/generate.ts）。
+#
+# 起動のきっかけ:
+#   1. EmDash の保存時フック（src/plugins/og-dispatch.ts）からの repository_dispatch
+#   2. 30分ごとの定期実行（フックの取りこぼし対策）
+#   3. 手動実行（force にチェックすると全件作り直す）
+#
+# 必要な Secrets:
+#   EMDASH_API_TOKEN, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+# 必要な Variables:
+#   EMDASH_URL（例: https://attcraft.com）, R2_BUCKET（省略時 my-emdash-media）
+name: OGP images
+
+on:
+  repository_dispatch:
+    types: [og-images]
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "v が一致していても全件作り直す"
+        type: boolean
+        default: false
+
+# 保存が続いても同時には走らせない。待ちは最新の1件だけ残る
+concurrency:
+  group: og-images
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: og
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: og
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: og/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+
+      - run: npm run generate
+        env:
+          EMDASH_URL: ${{ vars.EMDASH_URL }}
+          EMDASH_API_TOKEN: ${{ secrets.EMDASH_API_TOKEN }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          OG_FORCE: ${{ inputs.force && 'true' || 'false' }}

@@ -1,0 +1,461 @@
+---
+// イルミネーション マウスストーカー
+// カーソルの軌跡が電飾のコードになり、電球とかざり（画像）が下がる。
+// 仕様書「イルミネーション マウスストーカー 仕様書」に準拠。
+// デモ専用の要素（夜空・雪・調整パネル・説明文・自動再生）は本番組み込みのため外し、
+// reduced-motion 対応／ホバー端末限定／アイドル時の描画停止を追加している。
+import tonakai from "../img/mouse-tonakai.png";
+import present from "../img/mouse-present.png";
+import tree from "../img/mouse-tree.png";
+import snowman from "../img/mouse-snowman.png";
+import santa from "../img/mouse-santa.png";
+
+// かざりは mouse- から始まる画像を順に繰り返す
+const ornaments = [tonakai, present, tree, snowman, santa].map((i) => i.src);
+---
+
+<canvas id="illumination-fx" data-ornaments={JSON.stringify(ornaments)}></canvas>
+
+<style>
+	#illumination-fx {
+		position: fixed;
+		inset: 0;
+		z-index: 9999;
+		pointer-events: none;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		#illumination-fx {
+			display: none;
+		}
+	}
+</style>
+
+<script>
+	function initIllumination() {
+		const canvas = document.getElementById(
+			"illumination-fx",
+		) as HTMLCanvasElement | null;
+		if (!canvas) return;
+
+		// 動きを減らす設定・ホバーできない端末では動かさない
+		const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		const hoverable = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+		if (reduce || !hoverable) return;
+
+		const ctx = canvas.getContext("2d");
+		if (!ctx) return;
+
+		// ---------- 調整できる値（仕様書の初期値で固定） ----------
+		const cfg = {
+			spacing: 34, // 電球の間隔 px
+			life: 1, // 残る時間 秒
+			scale: 1.3, // かざりの大きさ 倍率
+			color: "colorful" as "warm" | "colorful" | "bluewhite",
+			glow: "glow" as "glow" | "flow", // ゆらぐ / 流れる
+			drop: "both" as "bulb" | "ornament" | "both",
+		};
+
+		// ---------- 色 ----------
+		const PALETTES: Record<string, string[]> = {
+			warm: ["#ffd9a0"],
+			colorful: ["#ff5a5a", "#ffc04d", "#5fdc7a", "#5aa8ff", "#ff7ad1"],
+			bluewhite: ["#9fd0ff", "#ffffff", "#6fb0ff"],
+		};
+
+		// ---------- かざり画像 ----------
+		const srcs: string[] = JSON.parse(canvas.dataset.ornaments || "[]");
+		const ornaments = srcs.map((src) => {
+			const img = new Image();
+			img.src = src;
+			return img;
+		});
+
+		// ---------- キャンバス ----------
+		let W = 0,
+			H = 0,
+			dpr = 1;
+		function resize() {
+			dpr = Math.min(2, window.devicePixelRatio || 1);
+			W = window.innerWidth;
+			H = window.innerHeight;
+			canvas!.width = Math.round(W * dpr);
+			canvas!.height = Math.round(H * dpr);
+			ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+		}
+		window.addEventListener("resize", resize);
+		resize();
+
+		// ---------- 状態 ----------
+		const TAU = Math.PI * 2;
+		const MAX_SEGMENTS = 700;
+
+		interface Segment {
+			ax: number;
+			ay: number;
+			bx: number;
+			by: number;
+			born: number;
+			ord: number;
+			litAt: number;
+			swayPhase: number;
+			sagPhase: number;
+			flickerSeed: number;
+		}
+
+		const segments: Segment[] = [];
+		let lastNode: { x: number; y: number } | null = null;
+		let lastNodeTime = -1e9;
+		let accum = 0;
+		let prevXY: { x: number; y: number } | null = null;
+		let ordCounter = 0;
+		let lastLitTime = -1e9;
+		let cursor: { x: number; y: number } | null = null;
+		let lastMoveTime = -1e9;
+
+		function createSegment(
+			a: { x: number; y: number },
+			b: { x: number; y: number },
+			now: number,
+		) {
+			// 点灯タイミング：80ms後／前の点灯から最短30ms／最大600msまで
+			let litAt = Math.max(now + 0.08, lastLitTime + 0.03);
+			litAt = Math.min(litAt, now + 0.6);
+			lastLitTime = litAt;
+
+			segments.push({
+				ax: a.x,
+				ay: a.y,
+				bx: b.x,
+				by: b.y,
+				born: now,
+				ord: ordCounter++,
+				litAt,
+				swayPhase: Math.random() * TAU,
+				sagPhase: Math.random() * TAU,
+				flickerSeed: Math.random() * 1000,
+			});
+			if (segments.length > MAX_SEGMENTS) segments.shift();
+		}
+
+		// これ以上離れたら「再進入・フリック」とみなし軌跡を仕切り直す距離 px
+		const JUMP_LIMIT = 200;
+		// pointermove がこれ以上途切れたら、カーソルが飛んだ（ウィンドウ外から
+		// 戻った等）とみなす秒数。通常移動は十数ms間隔なので誤検出しない。
+		const GAP_LIMIT = 0.12;
+
+		// カーソル移動を区間に変換（線分上を補間して一定間隔で区切る）
+		function handlePointer(x: number, y: number, now: number) {
+			// 前回位置から大きく飛んだ、または移動イベントが途切れた場合
+			// （ウィンドウ再進入・高速フリック・タブ復帰等）は、古いアンカーから
+			// 長大なコードを引かないよう、ここで仕切り直す
+			const prev = prevXY || lastNode;
+			const gap = now - lastMoveTime;
+			if (prev && (Math.hypot(x - prev.x, y - prev.y) > JUMP_LIMIT || gap > GAP_LIMIT)) {
+				lastNode = { x, y };
+				lastNodeTime = now;
+				accum = 0;
+				prevXY = { x, y };
+				cursor = { x, y };
+				lastMoveTime = now;
+				return;
+			}
+			cursor = { x, y };
+			lastMoveTime = now;
+			// すべて消え、最後の区切りから残る時間以上経っていれば新しいコードとして始める
+			if (
+				lastNode === null ||
+				(segments.length === 0 && now - lastNodeTime >= cfg.life)
+			) {
+				lastNode = { x, y };
+				lastNodeTime = now;
+				accum = 0;
+				prevXY = { x, y };
+				return;
+			}
+			const from = prevXY || lastNode;
+			const dx = x - from.x,
+				dy = y - from.y;
+			const dist = Math.hypot(dx, dy);
+			if (dist < 1e-4) {
+				prevXY = { x, y };
+				return;
+			}
+			const ux = dx / dist,
+				uy = dy / dist;
+			let traveled = 0;
+			while (accum + (dist - traveled) >= cfg.spacing) {
+				const need = cfg.spacing - accum;
+				traveled += need;
+				const nx = from.x + ux * traveled;
+				const ny = from.y + uy * traveled;
+				createSegment(lastNode!, { x: nx, y: ny }, now);
+				lastNode = { x: nx, y: ny };
+				lastNodeTime = now;
+				accum = 0;
+			}
+			accum += dist - traveled;
+			prevXY = { x, y };
+		}
+
+		// ---------- 入力（アイドル時はループを止めて負荷を下げる） ----------
+		let running = false;
+		function onPointer(e: PointerEvent) {
+			handlePointer(e.clientX, e.clientY, performance.now() / 1000);
+			if (!running) {
+				running = true;
+				last = performance.now();
+				requestAnimationFrame(frame);
+			}
+		}
+		window.addEventListener("pointermove", onPointer);
+		window.addEventListener("pointerdown", onPointer);
+
+		// ウィンドウ離脱・タブ非表示ではアンカーを捨てる。
+		// 戻ってきた時に古い位置から長大なコードが引かれるのを防ぐ。
+		function resetAnchor() {
+			lastNode = null;
+			prevXY = null;
+			cursor = null;
+		}
+		window.addEventListener("pointerleave", resetAnchor);
+		window.addEventListener("blur", resetAnchor);
+		document.addEventListener("visibilitychange", () => {
+			if (document.hidden) resetAnchor();
+		});
+
+		// ---------- 幾何：区間の曲線（たるみ＋揺れ） ----------
+		function controlPoint(s: Segment, now: number) {
+			const mx = (s.ax + s.bx) / 2;
+			const my = (s.ay + s.by) / 2;
+			const len = Math.hypot(s.bx - s.ax, s.by - s.ay);
+			const sag = len * 0.35; // たるみ量（下方向）
+			const t = now - s.born;
+			const bounce = 1 - Math.exp(-6 * t) * Math.cos(14 * t); // たるみの弾み
+			const wiggle = Math.exp(-4 * t) * Math.sin(18 * t) * 4; // できた直後の横揺れ
+			const sway = 2.5 * Math.sin((now * TAU) / 4.4 + s.sagPhase); // 常時の横揺れ
+			return {
+				cx: mx + sway + wiggle,
+				cy: my + sag * Math.max(0, bounce),
+			};
+		}
+		// 2次ベジェの中点（もっとも低い位置）
+		function midOfCurve(s: Segment, c: { cx: number; cy: number }) {
+			return {
+				x: 0.25 * s.ax + 0.5 * c.cx + 0.25 * s.bx,
+				y: 0.25 * s.ay + 0.5 * c.cy + 0.25 * s.by,
+			};
+		}
+
+		// ---------- 点灯・明るさ ----------
+		function frac(n: number) {
+			return n - Math.floor(n);
+		}
+		function brightness(s: Segment, now: number) {
+			const t = now - s.litAt;
+			if (t < 0) return 0;
+			let onset = Math.min(1, t / 0.15); // 150msかけて明るくなる
+			// 最初の260msは30%の確率で0.4倍（ちらつき）
+			if (t < 0.26) {
+				const bucket = Math.floor(t / 0.05);
+				const r = frac(Math.sin(s.flickerSeed + bucket * 12.9898) * 43758.5453);
+				if (r < 0.3) onset *= 0.4;
+			}
+			let g: number;
+			if (cfg.glow === "flow") {
+				g = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(now * 3 - s.ord * 0.5)); // 0.3〜1.0 流れる
+			} else {
+				g = 0.9 + 0.1 * Math.sin(now * 1.2 + s.ord * 0.7); // 0.8〜1.0 ゆらぐ
+			}
+			return onset * g;
+		}
+
+		// 区間が電球かどうか
+		function isBulb(s: Segment) {
+			if (cfg.drop === "bulb") return true;
+			if (cfg.drop === "ornament") return false;
+			return s.ord % 2 === 0; // 両方：交互
+		}
+
+		// ---------- 描画：コード ----------
+		function drawCord(s: Segment, c: { cx: number; cy: number }, alpha: number) {
+			ctx!.save();
+			ctx!.globalAlpha = alpha;
+			ctx!.strokeStyle = "rgba(104,128,116,0.9)";
+			ctx!.lineWidth = 1.3;
+			ctx!.lineCap = "round";
+			ctx!.beginPath();
+			ctx!.moveTo(s.ax, s.ay);
+			ctx!.quadraticCurveTo(c.cx, c.cy, s.bx, s.by);
+			ctx!.stroke();
+			ctx!.restore();
+		}
+		// 末尾の未区切りコード（最後の区切り点→カーソル）
+		function drawTrailingCord(now: number) {
+			if (!lastNode || !cursor) return;
+			if (segments.length === 0 && now - lastNodeTime >= cfg.life) return;
+			const len = Math.hypot(cursor.x - lastNode.x, cursor.y - lastNode.y);
+			const mx = (lastNode.x + cursor.x) / 2;
+			const my = (lastNode.y + cursor.y) / 2;
+			const sag = Math.min(len * 0.35, 16); // 垂れ下がりの暴走を抑えるため上限
+			const sway = 2.5 * Math.sin((now * TAU) / 4.4);
+			ctx!.save();
+			ctx!.strokeStyle = "rgba(104,128,116,0.9)";
+			ctx!.lineWidth = 1.3;
+			ctx!.lineCap = "round";
+			ctx!.beginPath();
+			ctx!.moveTo(lastNode.x, lastNode.y);
+			ctx!.quadraticCurveTo(mx + sway, my + sag, cursor.x, cursor.y);
+			ctx!.stroke();
+			ctx!.restore();
+		}
+
+		// ---------- 描画：電球 ----------
+		function drawBulb(
+			s: Segment,
+			p: { x: number; y: number },
+			now: number,
+			alpha: number,
+			bri: number,
+		) {
+			const sway = 0.12 * Math.sin((now * TAU) / 4.4 + s.swayPhase); // ±0.12rad
+			const lit = s.litAt <= now && bri > 0.001;
+			const palette = PALETTES[cfg.color];
+			const color = palette[s.ord % palette.length];
+
+			ctx!.save();
+			ctx!.translate(p.x, p.y);
+			ctx!.rotate(sway);
+			ctx!.globalAlpha = alpha;
+
+			// ソケット 幅3.2×高さ3.4
+			ctx!.fillStyle = "#4a5a54";
+			ctx!.fillRect(-1.6, 0, 3.2, 3.4);
+
+			// ガラス 横半径3.2×縦半径4.4
+			const gy = 3.4 + 4.4;
+			ctx!.beginPath();
+			ctx!.ellipse(0, gy, 3.2, 4.4, 0, 0, TAU);
+			if (lit) {
+				ctx!.fillStyle = color;
+				ctx!.fill();
+				// 白い芯 横1.7×縦2.6 不透明度0.8
+				ctx!.globalAlpha = alpha * 0.8 * Math.min(1, bri + 0.2);
+				ctx!.fillStyle = "#ffffff";
+				ctx!.beginPath();
+				ctx!.ellipse(0, gy, 1.7, 2.6, 0, 0, TAU);
+				ctx!.fill();
+			} else {
+				ctx!.fillStyle = "rgba(120,132,152,0.55)";
+				ctx!.fill();
+			}
+			ctx!.restore();
+		}
+
+		// ---------- 描画：かざり（画像） ----------
+		function drawOrnament(
+			s: Segment,
+			p: { x: number; y: number },
+			now: number,
+			alpha: number,
+		) {
+			const img = ornaments[s.ord % ornaments.length];
+			const sc = cfg.scale;
+
+			// 現れ方：大きさが弾んで等倍になる
+			const t = now - s.litAt;
+			if (t < 0) return;
+			const appear = Math.max(0, 1 - Math.exp(-9 * t) * Math.cos(12 * t));
+			if (appear < 0.01) return;
+
+			// 揺れ：常時±0.16rad ＋ 下がった直後の最大±0.5rad（減衰）
+			const base = 0.16 * Math.sin((now * TAU) / 3.8 + s.swayPhase);
+			const swing = 0.5 * Math.exp(-2.5 * t) * Math.sin(t * 12);
+			const rot = base + swing;
+
+			const string = 7 * sc; // つり糸
+			const boxH = 30 * sc * appear; // 画像の基準高さ
+			let w = boxH,
+				h = boxH;
+			if (img.complete && img.naturalWidth) {
+				const ratio = img.naturalWidth / img.naturalHeight;
+				h = boxH;
+				w = boxH * ratio;
+			}
+
+			ctx!.save();
+			ctx!.translate(p.x, p.y);
+			ctx!.rotate(rot);
+			ctx!.globalAlpha = alpha;
+
+			// つり糸
+			ctx!.strokeStyle = "rgba(104,128,116,0.9)";
+			ctx!.lineWidth = 1.3;
+			ctx!.lineCap = "round";
+			ctx!.beginPath();
+			ctx!.moveTo(0, 0);
+			ctx!.lineTo(0, string);
+			ctx!.stroke();
+
+			// 画像本体
+			if (img.complete && img.naturalWidth) {
+				ctx!.drawImage(img, -w / 2, string, w, h);
+			}
+			ctx!.restore();
+		}
+
+		// ---------- メインループ ----------
+		let last = performance.now();
+		function frame(nowMs: number) {
+			const now = nowMs / 1000;
+			last = nowMs;
+
+			ctx!.clearRect(0, 0, W, H);
+
+			// 期限切れの区間を古い端から捨てる
+			while (segments.length && now - segments[0].born > cfg.life) segments.shift();
+
+			// 1) コード
+			drawTrailingCord(now);
+			const geo: {
+				s: Segment;
+				c: { cx: number; cy: number };
+				alpha: number;
+				remaining: number;
+			}[] = [];
+			for (const s of segments) {
+				const c = controlPoint(s, now);
+				const remaining = cfg.life - (now - s.born);
+				const alpha = Math.max(0, Math.min(1, remaining / 0.3)); // 消える0.3秒前から透明に
+				drawCord(s, c, alpha);
+				geo.push({ s, c, alpha, remaining });
+			}
+
+			// 2) 電球・かざり
+			for (const g of geo) {
+				const p = midOfCurve(g.s, g.c);
+				if (isBulb(g.s)) {
+					let bri = brightness(g.s, now);
+					const dim = Math.max(0, Math.min(1, g.remaining / 0.5)); // 消える0.5秒前から暗く
+					bri *= dim;
+					drawBulb(g.s, p, now, g.alpha, bri);
+				} else {
+					drawOrnament(g.s, p, now, g.alpha);
+				}
+			}
+
+			// 何も表示されておらず、しばらく操作もなければ描画を止める
+			if (segments.length === 0 && now - lastMoveTime > cfg.life) {
+				running = false;
+				ctx!.clearRect(0, 0, W, H);
+				return;
+			}
+			requestAnimationFrame(frame);
+		}
+	}
+
+	if (document.readyState === "loading") {
+		document.addEventListener("DOMContentLoaded", initIllumination);
+	} else {
+		initIllumination();
+	}
+</script>
